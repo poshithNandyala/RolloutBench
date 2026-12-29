@@ -4,7 +4,7 @@ A customer confirms an order. An application updates the order and adds an event
 
 ## Run the example
 
-Start in an [installed checkout](../#install). Each run creates and closes a separate in-memory SQLite database. The example sends no email.
+Start in an [installed checkout](../#work-from-a-checkout). Each run creates and closes a separate in-memory SQLite database. The example sends no email.
 
 ```sh
 rolloutbench check examples/sqlite_outbox.py --include-values --out .runs/sqlite

@@ -1,4 +1,4 @@
-# RolloutBench
+# [RolloutBench](https://poshithnandyala.github.io/RolloutBench/)
 
 [![CI](https://github.com/poshithNandyala/RolloutBench/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/poshithNandyala/RolloutBench/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-276477)](pyproject.toml)
@@ -8,14 +8,14 @@
 
 Run both releases on the same inputs. RolloutBench shows exactly which cases got worse, which got better, and how quality, latency and cost changed. Use the result to block a deployment in CI or investigate individual responses in a local dashboard.
 
-[Get started](#run-your-first-comparison) · [Connect your agent](docs/targets.md) · [Write checks](docs/datasets.md) · [Release gates](docs/releases.md) · [Examples](docs/release-examples.md) · [Downloads](https://github.com/poshithNandyala/RolloutBench/releases)
+[Live demo](https://poshithnandyala.github.io/RolloutBench/#demo) · [Dashboard](https://poshithnandyala.github.io/RolloutBench/dashboard/) · [Get started](#run-your-first-comparison) · [Documentation](https://poshithnandyala.github.io/RolloutBench/docs/) · [Downloads](https://github.com/poshithNandyala/RolloutBench/releases)
 
 ## Run your first comparison
 
 Use Python 3.11 or newer in a virtual environment. The offline starter needs no API key, model download or external service.
 
 ```sh
-python -m pip install https://github.com/poshithNandyala/RolloutBench/releases/download/v0.3.0/rolloutbench-0.3.0-py3-none-any.whl
+python -m pip install https://github.com/poshithNandyala/RolloutBench/archive/refs/tags/v0.3.0.zip
 rolloutbench new evaluation
 rolloutbench run evaluation/bench.toml --include-values --open
 ```
@@ -42,7 +42,7 @@ Replace either target in `bench.toml`. Keep a fixed dataset in version control a
 | Recorded responses | [Replay JSONL](docs/targets.md#replay) |
 | New grading policy | [Weighted rubrics and custom Python checks](docs/datasets.md) |
 | CI thresholds and offline comparisons | [Project reference](docs/releases.md) |
-| Retry logic and observable side effects | [Stateful tool tests](docs/guide.md) · [Interactive timeout demo](https://poshithnandyala.github.io/RolloutBench/#demo) |
+| Retry logic and observable side effects | [Stateful tool tests](docs/guide.md) · [Interactive tool report](https://poshithnandyala.github.io/RolloutBench/reports/regression/) |
 
 From an installed checkout, compare a Python and Node implementation of the same pricing policy. Then compare two prompts against a local Ollama model if you have one installed.
 

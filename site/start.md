@@ -1,14 +1,12 @@
 # Get started
 
-RolloutBench checks whether an agent leaves a service in the right state after losing a tool response. A useful first test is a shipping agent that accidentally buys a label twice.
+Run two versions of an AI application on the same requests. See which answers got worse, what improved and whether the change passes your release checks. [Explore the sample dashboard](../dashboard/) or run it locally with Python 3.11 or newer.
 
 ## Install
 
-Use Python 3.11 or newer. If you already have a virtual environment, skip to [Install the wheel](#install-the-wheel).
+Create a virtual environment in your project directory. If you already have one active, skip to [Install RolloutBench](#install-rolloutbench).
 
 ### Windows PowerShell
-
-Run these commands in your project folder.
 
 ```powershell
 py -3 -m venv .venv
@@ -22,15 +20,28 @@ python3 -m venv .venv
 source .venv/bin/activate
 ```
 
-### Install the wheel
+### Install RolloutBench
 
-Install the release directly from GitHub in your active environment.
+Install the tagged source archive in your active environment. Pip downloads the build tools and installs the command.
 
 ```sh
 {{install}}
+rolloutbench --version
 ```
 
-The demo runs locally with no API key. To work from source instead, clone the project and install it in editable mode.
+The starter runs offline. It needs no API key, model download or extra service.
+
+### Install the wheel
+
+To skip building from source, install the prebuilt wheel from GitHub Releases instead.
+
+```sh
+{{wheel}}
+```
+
+### Work from a checkout
+
+For the examples that use files under `examples/`, clone the project and run the following commands in your virtual environment.
 
 ```sh
 git clone https://github.com/poshithNandyala/RolloutBench.git
@@ -38,17 +49,76 @@ cd RolloutBench
 python -m pip install -e .
 ```
 
+## Compare two releases
+
+Choose a new folder name for the starter. It includes 12 synthetic support requests, named checks and recorded answers. All timing, usage and pricing figures in this example are invented.
+
+```sh
+rolloutbench new evaluation
+rolloutbench run evaluation/bench.toml --include-values --open
+```
+
+**The first run intentionally exits with code 1.** Desk v1 passes 11 cases and Desk v2 fast passes 9. The new version replies faster in this simulation, but three previously passing cases fail.
+
+1. Open `pending-charge`. The new agent identifies a pending card hold correctly but tells the customer it requested a refund.
+2. Compare `return-day-30` and `return-day-31`. The new version fixes the last eligible day and also approves returns a day too late.
+3. Inspect **Release checks**. The project requires all cases to pass with zero regressions.
+
+Now test the correction against the same Desk v1 baseline.
+
+```sh
+rolloutbench run evaluation/fixed.toml --include-values --open
+```
+
+All 12 cases pass. In **Run history**, select Desk v2.1 and use **Compare against** to choose Desk v2 fast. You should see three fixes. [Follow the example](./examples/#find-the-change-that-blocked-a-release) to compare the saved candidates from the terminal.
+
+Leave off `--open` in headless environments. Open `.runs/releases/dashboard.html` later. Each run has a separate `report.html`, `results.json`, `summary.md` and `junit.xml`.
+
+## Adapt the starter
+
+The file `evaluation/bench.toml` points to a dataset and two targets. Choose the next step that matches your application.
+
+| Goal | What to change |
+| --- | --- |
+| Check your own requests | Edit [cases and grading rules](./datasets/#file-format). For replay, update the corresponding answer in each [recorded output file](./targets/#replay). |
+| Test a model or prompt | Keep the cases fixed and configure [Ollama or an OpenAI-compatible API](./targets/#model-and-prompt-comparisons). |
+| Compare application code | Connect a [Python function](./targets/#python), [command or HTTP endpoint](./targets/#command-and-http). |
+| Guard a critical workflow | Add [tag-specific checks](./releases/#protect-critical-workflows) for cases such as permissions or payments. |
+
+Validate the project, then try a single case before running the full dataset. The original `pending-charge` case fails. Replace that ID if you changed the dataset.
+
+```sh
+rolloutbench run evaluation/bench.toml --dry-run
+rolloutbench run evaluation/bench.toml --only pending-charge
+```
+
+**Use trusted files and disposable services.** A dry run loads Python targets and graders, which can execute code. A live run can incur API charges or change external state. By default, saved reports omit request and response bodies. Use `--include-values` only for data you intend to save. The local dashboard contains multiple runs, so review individual reports before sharing them.
+
+## Lock a release check
+
+Use the original starter files to try this workflow. Create a lock once after reviewing the cases, grading rules, baseline and release policy.
+
+```sh
+rolloutbench lock evaluation/bench.toml
+```
+
+In CI, check the candidate against the reviewed lock. Keep the lock under independent review so a candidate change cannot silently weaken its own tests.
+
+```sh
+rolloutbench run evaluation/fixed.toml --lock evaluation/bench.lock.json --no-html
+```
+
+This full run keeps JSON, Markdown and JUnit evidence. A lock mismatch stops the run before target calls. Read [what the lock covers](./releases/#freeze-the-evaluation-used-by-ci) and the [CI example](./releases/#ci-and-python).
+
 ## Find the duplicate charge
+
+Release comparisons check returned answers. To check what the agent actually changed, use the tool test harness. Run a simulated shipping agent against a carrier that loses the response to a label purchase.
 
 ```sh
 rolloutbench demo
 ```
 
-The first run intentionally exits with code 1. Open `.runs/demo/report.html` or [inspect the example report](../reports/regression/).
-
-1. Select **Issues**, then the first **After write** failure.
-2. In **Trace**, expand the two calls to `buy_label` on the candidate side. The second call uses a different key, so the simulated carrier treats it as a new purchase.
-3. Check **Data**. Both agents say the order is ready, but the candidate spent 1,500 cents instead of the expected 750.
+The demo intentionally exits with code 1. Open `.runs/demo/report.html` or [inspect the example report](../reports/regression/). In **Trace**, compare the keys on the two calls to `buy_label`. The second key causes a second purchase. Both agents say the order is ready, but the new version spends 1,500 cents instead of 750.
 
 ## Verify the repair
 
@@ -56,7 +126,7 @@ The first run intentionally exits with code 1. Open `.runs/demo/report.html` or 
 rolloutbench demo --fixed
 ```
 
-The simulated carrier recognizes the same purchase when the agent reuses the key. All 15 comparisons pass. Open `.runs/fixed/report.html` or [view the repaired report](../reports/fixed/).
+The carrier recognizes a retry that reuses the original key. All 15 comparisons pass. Open `.runs/fixed/report.html` or [view the repaired report](../reports/fixed/).
 
 ## Create a suite
 
@@ -65,13 +135,4 @@ rolloutbench init suite.py
 rolloutbench check suite.py --include-values
 ```
 
-The starter simulates a loyalty program. It should credit 50 points once. Find the retry in `candidate` that appends `"-retry"` to the key, remove the suffix and rerun the check.
-
-**Use invented data and disposable services.** Suites run Python code in your process. The runner does not isolate networks or undo external operations. Omit `--include-values` to exclude request and response bodies from the saved files.
-
-## Next steps
-
-- [Connect your own Python agent](./guide/).
-- [Check a real SQLite commit](./sqlite/).
-- [Run a local model with Ollama](./ollama/).
-- [Learn how comparisons are scored](./method/).
+This starter credits a loyalty account twice when the first reply is lost. Remove the `"-retry"` suffix in `candidate` and run the check again. Then [connect your own agent](./guide/#connect-an-existing-agent), [test a SQLite transaction](./sqlite/) or [try a local model with tools](./ollama/).

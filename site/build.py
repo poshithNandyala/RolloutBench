@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import html
 import json
 import re
@@ -17,16 +18,21 @@ ROOT = SITE.parent
 sys.path.insert(0, str(ROOT))
 
 from examples import sqlite_outbox  # noqa: E402
-from rolloutbench import __version__, compare, demo  # noqa: E402
+from rolloutbench import __version__, compare, demo, evaluate, journal  # noqa: E402
 
 REPO = "https://github.com/poshithNandyala/RolloutBench"
 ORIGIN = "https://poshithnandyala.github.io/RolloutBench/"
-INSTALL = (
+INSTALL = f"python -m pip install {REPO}/archive/refs/tags/v{__version__}.zip"
+WHEEL = (
     f"python -m pip install {REPO}/releases/download/v{__version__}/"
     f"rolloutbench-{__version__}-py3-none-any.whl"
 )
 SECTIONS = [
     ("", "Get started", SITE / "start.md"),
+    ("releases", "Release checks", ROOT / "docs/releases.md"),
+    ("targets", "Connect a target", ROOT / "docs/targets.md"),
+    ("datasets", "Datasets and scoring", ROOT / "docs/datasets.md"),
+    ("examples", "Release examples", ROOT / "docs/release-examples.md"),
     ("guide", "Test your agent", ROOT / "docs/guide.md"),
     ("sqlite", "SQLite outbox", SITE / "sqlite.md"),
     ("ollama", "Local LLM", ROOT / "docs/ollama.md"),
@@ -39,6 +45,12 @@ def template(file, **fields):
     return re.sub(r"\{\{([a-z_]+)\}\}", lambda m: fields[m[1]], source)
 
 
+def asset(name):
+    """Keep new templates in sync with cached styles and scripts on Pages."""
+    digest = hashlib.sha256((SITE / "static" / name).read_bytes()).hexdigest()[:12]
+    return f"{name}?v={digest}"
+
+
 def page(out, path, title, description, content):
     target = out / path
     target.mkdir(exist_ok=True, parents=True)
@@ -49,6 +61,9 @@ def page(out, path, title, description, content):
         description=html.escape(description, quote=True),
         canonical=ORIGIN + path,
         origin=ORIGIN,
+        css=asset("styles.css"),
+        docs_css=asset("docs.css"),
+        script=asset("site.js"),
         repo=REPO,
         page="docs" if path else "home",
         active='aria-current="page"' if path else "",
@@ -77,60 +92,57 @@ def build_reports(out):
         path = report.write(directory, include_values=True, command=f"rolloutbench {command}")
         path.rename(directory / "index.html")
 
-    data = {}
-    for label, report in [("broken", shipping), ("fixed", repaired)]:
-        records = {}
-        for row in report.rows:
-            if row["case"] != "single-parcel" or row["target"] not in (None, "buy_label#1"):
-                continue
-            side = row["candidate"]
-            events = []
-            for event in side["events"]:
-                amount = next(
-                    (
-                        ch["after"] - ch["before"]
-                        for ch in event["changes"]
-                        if ch["path"] == "/postage_cents"
-                    ),
-                    0,
-                )
-                events.append(
-                    {
-                        "name": event["tool"],
-                        "key": event["kwargs"]["key"],
-                        "result": event["result"],
-                        "amount": amount,
-                    }
-                )
-            records[row["phase"]] = {
-                "price": side["state"]["postage_cents"],
-                "passed": side["status"] == "pass",
-                "reply": side["output"]["status"],
-                "events": events,
-            }
-        if set(records) != {"clean", "before", "after"}:
-            raise ValueError("Demo missing a required phase.")
-        data[label] = records
-    return data
+    starter = ROOT / "rolloutbench/assets/starter"
+    broken = evaluate(starter / "bench.toml")
+    fixed = evaluate(starter / "fixed.toml")
+    if broken.ok or broken.summary["regressions"] != 3 or broken.summary["fixes"] != 1:
+        raise ValueError("Check the support fixture and update the release walkthrough.")
+    fixed.assert_passed()
+    runs = [report.to_dict(include_values=True) for report in (broken, fixed)]
+    dashboard = out / "dashboard"
+    dashboard.mkdir(parents=True, exist_ok=True)
+    (dashboard / "index.html").write_text(journal._dashboard(runs), encoding="utf8")
+    return runs
+
+
+def doc_link(href: str, root: str) -> str:
+    """Resolve local Markdown destinations against the public docs URL structure."""
+    path, _, fragment = href.partition("#")
+    suffix = f"#{fragment}" if fragment else ""
+    for slug, _, file in SECTIONS:
+        if path in {file.name, f"./{file.name}", f"../docs/{file.name}"}:
+            return root + (f"{slug}/" if slug else "") + suffix
+    if (
+        path.startswith(("../examples/", "../rolloutbench/", "../scripts/"))
+        or path == "../README.md"
+    ):
+        return f"{REPO}/blob/main/{path[3:]}{suffix}"
+    return href
 
 
 def docs(out):
     for slug, title, source in SECTIONS:
         root = "../" if slug else "./"
-        text = source.read_text(encoding="utf8").replace("{{install}}", INSTALL)
+        text = source.read_text(encoding="utf8")
+        text = text.replace("{{install}}", INSTALL).replace("{{wheel}}", WHEEL)
         md = markdown.Markdown(
             extensions=["tables", "fenced_code", "codehilite", "toc"],
             extension_configs={"codehilite": {"guess_lang": False}, "toc": {"toc_depth": "2-3"}},
         )
         article = md.convert(text)
-        article = article.replace('href="../examples/', f'href="{REPO}/blob/main/examples/')
-        for page_id, _, file in SECTIONS:
-            article = article.replace('href="' + file.name + '"', f'href="{root}{page_id}/"')
+        article = re.sub(
+            r'href="([^"]+)"',
+            lambda match, root=root: f'href="{doc_link(match[1], root)}"',
+            article,
+        )
         article = article.replace(
             "<table>", '<div class="table-wrap" tabindex="0"><table>'
         ).replace("</table>", "</table></div>")
         nav = []
         for name, link_title, _ in SECTIONS:
+            if name in {"releases", "guide"}:
+                label = "Releases" if name == "releases" else "Tool testing"
+                nav.append(f'<span class="doc-group">{label}</span>')
             current = ' aria-current="page"' if name == slug else ""
             href = root + (name + "/" if name else "")
             nav.append(f'<a href="{href}"{current}>{link_title}</a>')
@@ -150,7 +162,7 @@ def docs(out):
             out,
             "docs/" + (slug + "/" if slug else ""),
             f"{title} | RolloutBench",
-            f"RolloutBench documentation. {title}. Verify AI agent retries using isolated Python tools.",
+            f"{title}. Compare AI releases and test agent tool calls with RolloutBench.",
             shell,
         )
 
@@ -158,37 +170,29 @@ def docs(out):
 def build(out):
     shutil.copytree(SITE / "static", out, dirs_exist_ok=True)
     shutil.copyfile(ROOT / "docs/report.png", out / "report.png")
-    data = build_reports(out)
-    events = "".join(
-        f'<div class="event {css}"><div><code>{name}</code><span>{message}</span></div>'
-        f"<b>{price}</b></div>"
-        for name, message, price, css in [
-            ("buy_label", "Reply lost after payment", "+$7.50", "timeout"),
-            ("buy_label", "Retried with a new key", "+$7.50", ""),
-            ("send_notice", "Customer notified", "Sent", ""),
-        ]
-    )
+    runs = build_reports(out)
+    payload = json.dumps(runs, separators=(",", ":"), allow_nan=False)
     home = template(
         "home.html",
         repo=REPO,
-        install=INSTALL,
+        terrain=asset("terrain.js"),
+        install=INSTALL.replace("RolloutBench/", "RolloutBench/<wbr>"),
         version=__version__,
-        records=json.dumps(data).replace("<", "\\u003c"),
-        events=events,
-        printer=(SITE / "layouts/printer.svg").read_text(encoding="utf8"),
+        releases=payload.replace("<", r"\u003c").replace(">", r"\u003e").replace("&", r"\u0026"),
     )
     page(
         out,
         "",
-        "RolloutBench | Retry testing for AI agents",
-        "Catch duplicate writes and lost work in Python AI agents. Replay a shipping failure, inspect tool calls and add a local regression check to CI.",
+        "RolloutBench | Regression testing for AI agents",
+        "Compare AI models, prompts and agents on the same test cases. Catch regressions in "
+        "quality, cost, speed and tool behavior before you ship.",
         home,
     )
     docs(out)
     urls = [
         ORIGIN + p.parent.relative_to(out).as_posix().strip(".") + ("/" if p.parent != out else "")
         for p in sorted(out.rglob("index.html"))
-        if "reports" not in p.parts
+        if "reports" not in p.relative_to(out).parts
     ]
     sitemap = (
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
@@ -196,7 +200,7 @@ def build(out):
         + "</urlset>"
     )
     (out / "sitemap.xml").write_text(sitemap, encoding="utf8")
-    print(f"Built {len(urls)} pages and 3 reports in site/dist")
+    print(f"Built {len(urls)} pages and 3 tool reports")
 
 
 if __name__ == "__main__":

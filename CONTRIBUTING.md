@@ -81,11 +81,14 @@ python -m http.server 8000 --bind 127.0.0.1 --directory site/dist
 
 Open [the local site](http://127.0.0.1:8000/). Edit the templates in
 `site/layouts/`, the assets in `site/static/` or the Markdown guides in
-`site/` and `docs/`, then rebuild and refresh. The build runs the synthetic
+`site/` and `docs/`, then rebuild and refresh. The build runs the support desk,
 shipping and SQLite examples in a fresh directory. Keep examples free of
-private data because the public reports include tool arguments and results.
-The two Geist fonts in `site/static/fonts/` are distributed under the SIL
-Open Font License in that directory.
+private data because public reports include inputs, responses and tool arguments.
+
+The topographic artwork is generated locally. Run `node web/terrain.cjs`
+with Chrome installed to recreate the two WebP files if the geometry changes.
+Geist, Geist Mono and Newsreader are distributed under the SIL Open Font
+License. Copies of the licenses are in `site/static/fonts/`.
 
 The Pages workflow rebuilds and checks the site for relevant changes on
 `main`. Run `node web/site-check.cjs --live` to check the deployed version.

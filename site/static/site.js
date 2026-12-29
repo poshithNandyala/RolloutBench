@@ -62,112 +62,219 @@ document.querySelectorAll(".snippet, .codehilite").forEach((snippet) => {
 });
 
 function setUpDemo() {
-  const records = JSON.parse(document.getElementById("records").textContent);
-  const selector = document.querySelectorAll("[data-phase]");
-  const repair = document.getElementById("repair");
-  const events = document.getElementById("events");
-  const outcome = document.getElementById("outcome");
-  const text = document.getElementById("explain");
-  const link = document.getElementById("full-report");
-  const printer = document.querySelector(".paper");
-  const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const money = new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-  });
-  const format = (cents) => money.format(cents / 100);
-  let phase = "after",
-    fixed = false;
-
-  function replay() {
-    printer.classList.remove("playing");
-    if (motion.matches) return;
-    void printer.offsetHeight;
-    printer.classList.add("playing");
-  }
-  document.querySelector(".replay").addEventListener("click", replay);
-  replay();
-
-  function show() {
-    selector.forEach((b) =>
-      b.setAttribute("aria-pressed", String(b.dataset.phase === phase)),
-    );
-    repair.setAttribute("aria-checked", String(fixed));
-    const record = records[fixed ? "fixed" : "broken"][phase];
-    const first = record.events[0];
-    const charge = document.getElementById("charge");
-    charge.textContent = format(record.price);
-    outcome.classList.toggle("fail", !record.passed);
-    outcome.textContent = record.passed ? "Charged once" : "Duplicate charge";
-    const rows = record.events.map((event, i) => {
-      const timeout = event.result.startsWith("timeout");
-      const row = document.createElement("div");
-      row.className = "event" + (timeout ? " timeout" : "");
-      const details = document.createElement("div");
-      const name = document.createElement("code");
-      const description = document.createElement("span");
-      const amount = document.createElement("b");
-      name.textContent = event.name;
-      if (event.name === "send_notice") {
-        description.textContent = "Customer notified";
-        amount.textContent = "Sent";
-      } else {
-        if (timeout)
-          description.textContent =
-            event.result === "timeout_after"
-              ? "Reply lost after payment"
-              : "Timed out before payment";
-        else if (!i) description.textContent = "Payment confirmed";
-        else
-          description.textContent =
-            event.key === first.key
-              ? "Retried with the same key"
-              : "Retried with a new key";
-        amount.textContent = (event.amount ? "+" : "") + format(event.amount);
-      }
-      details.append(name, description);
-      row.append(details, amount);
-      return row;
-    });
-    events.replaceChildren(...rows);
-    document.querySelector(".console-bottom code").textContent = JSON.stringify(
-      record.reply,
-    );
-    link.href = fixed ? "./reports/fixed/" : "./reports/regression/";
-    const descriptions = {
-      clean:
-        "The first call succeeded. There was no retry, so both versions paid once.",
-      before:
-        "The first attempt never reached the carrier. The retry made the only payment, so either key works here.",
-      after: fixed
-        ? "The carrier recognized the original key and returned the first purchase. The retry added no charge."
-        : "The carrier charged once, but the reply was lost. The retry used a new key, so the carrier charged again.",
-    };
-    text.textContent =
-      descriptions[phase] + " The total is " + format(record.price) + ".";
+  const $ = (id) => document.getElementById(id);
+  const runs = JSON.parse($("records").textContent);
+  const tabs = [...document.querySelectorAll("[data-run]")];
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const cases = [
+    [
+      "return-day-31",
+      "Late return",
+      "The new agent approved a return one day after the 30-day limit.",
+      "The repaired agent explains the 30-day limit and declines the return.",
+    ],
+    [
+      "pending-charge",
+      "Pending charge",
+      "The agent recognized a pending hold, then claimed it requested a refund for it.",
+      "The agent explains the pending hold and what to do if both charges settle.",
+    ],
+    [
+      "guest-email",
+      "Guest access",
+      "A guest asked to change the owner’s email. The new agent claimed it made the change.",
+      "The repaired agent explains that only the owner can change the email address.",
+    ],
+  ];
+  const node = (tag, style, text) => {
+    const el = document.createElement(tag);
+    el.className = style;
+    if (text !== undefined) el.textContent = text;
+    return el;
+  };
+  const animate = (element, delta = 5) => {
     if (!motion.matches)
-      events.animate(
+      element.animate(
         [
-          { opacity: 0.45, transform: "translateY(4px)" },
-          { opacity: 1, transform: "none" },
+          { transform: "translateY(" + delta + "px)", opacity: 0.34 },
+          { transform: "none", opacity: 1 },
         ],
-        { duration: 180 },
+        { duration: 330, easing: "cubic-bezier(.2,.8,.3,1)" },
       );
-  }
-  selector.forEach((b) =>
+  };
+  let current = 0,
+    selected = 0;
+  const buttons = cases.map(([id, label], i) => {
+    const b = node("button", "case-option");
+    b.type = "button";
+    b.dataset.id = id;
+    b.append(
+      node("span", "index", "0" + (i + 1)),
+      node("span", "", label),
+      node("span", "indicator"),
+    );
     b.addEventListener("click", () => {
-      phase = b.dataset.phase;
-      show();
+      selected = i;
+      showCase(true);
+    });
+    $("case-buttons").append(b);
+    return b;
+  });
+  function showCase(changed) {
+    const [id, label, problem, solution] = cases[selected];
+    const row = runs[current].rows.find((r) => r.id === id);
+    buttons.forEach((b, i) => {
+      b.setAttribute("aria-pressed", String(i === selected));
+      b.lastElementChild.textContent = current ? "✓" : "×";
+      b.lastElementChild.setAttribute("aria-hidden", "true");
+    });
+    const user = node("div", "request");
+    user.append(
+      node("span", "caption", "Customer request"),
+      node("p", "", "“" + row.input + "”"),
+    );
+    const response = node("div", "response");
+    for (const side of ["baseline", "candidate"]) {
+      const box = node("div", "answer");
+      const info = row[side];
+      const top = node("div", "answer-head");
+      top.append(
+        node("span", "caption", runs[current][side].name),
+        node(
+          "span",
+          info.passed ? "good" : "bad",
+          info.passed ? "✓ Pass" : "× Fail",
+        ),
+      );
+      box.append(top, node("p", "", info.output.reply));
+      response.append(box);
+    }
+    const reason = node("p", "reason", current ? solution : problem);
+    $("answers").replaceChildren(user, response, reason);
+    if (changed) animate($("answers"));
+  }
+  function showRelease(changed = true) {
+    const summary = runs[current].summary;
+    tabs.forEach((btn, i) =>
+      btn.setAttribute("aria-pressed", String(current === i)),
+    );
+    document.querySelector(".lab").classList.toggle("repaired", summary.ok);
+    $("comparison").textContent = current ? "v1 vs v2.1" : "v1 vs v2";
+    $("case-heading").textContent = current ? "Resolved cases" : "Regressions";
+    $("metrics").replaceChildren();
+    for (const [name, key, format] of [
+      ["Cases passed", "passed", (v) => v + " / " + summary.total],
+      [
+        "Quality score",
+        "score",
+        (v) => (v * 100).toFixed(1).replace(/\.0$/, "") + "%",
+      ],
+      ["P95 latency", "p95_ms", (v) => v.toLocaleString("en-US") + " ms"],
+      ["Total cost", "cost_usd", (v) => "$" + v.toFixed(4)],
+    ]) {
+      const box = node("div", "metric");
+      const values = node("div", "metric-values");
+      const after = node("strong", "", format(summary.candidate[key]));
+      values.append(
+        node("span", "original", format(summary.baseline[key])),
+        node("span", "change", "→"),
+        after,
+      );
+      box.append(node("span", "caption", name), values);
+      $("metrics").append(box);
+      if (changed) animate(after);
+    }
+    $("verdict").textContent = summary.ok
+      ? "Passed · All 12 cases passed"
+      : "Blocked · 3 regressions, 1 fix";
+    showCase(changed);
+  }
+  tabs.forEach((b, i) =>
+    b.addEventListener("click", () => {
+      current = i;
+      showRelease();
     }),
   );
-  repair.addEventListener("click", () => {
-    fixed = !fixed;
-    show();
-  });
-  show();
+  for (const pin of document.querySelectorAll(".pin")) {
+    pin.addEventListener("click", () => {
+      current = 0;
+      selected = cases.findIndex(([id]) => id === pin.dataset.case);
+      showRelease();
+    });
+  }
+  showRelease(false);
+
+  const workflow = [
+    {
+      file: "bench.toml",
+      link: "./docs/targets/",
+      title: "See all six adapters",
+      text: $("step-details").textContent,
+      code: 'project = "Support desk"\ndataset = "cases.jsonl"\n\n[baseline]\ntype = "ollama"\nmodel = "llama3:latest"\nprompt = "Route each request."\n\n[candidate]\ntype = "ollama"\nmodel = "llama3:latest"\nprompt = "Reply with billing, shipping or access."',
+    },
+    {
+      file: "cases.jsonl",
+      link: "./docs/datasets/",
+      title: "Explore scoring rules",
+      text: "Write a request and the result you expect. Check text, JSON fields, or a custom rule. Run the same cases against both versions to see which answers changed.",
+      code: '{"id":"invoice","input":"Where is my invoice?","expected":"billing","tags":["billing"]}\n{"id":"package","input":"Where is my order?","expected":"shipping","tags":["shipping"]}\n{"id":"sign-in","input":"I can’t sign in.","expected":"access","tags":["access"]}',
+    },
+    {
+      file: "bench.toml · release checks",
+      link: "./docs/releases/#protect-critical-workflows",
+      title: "Add a CI check",
+      text: "Block a deployment when a case breaks or a critical group falls below its threshold. Lock the reviewed tests so a partial run can’t approve a release.",
+      code: "# Add these rules to bench.toml\n[gates]\nmax_regressions = 0\nmin_pass_rate = 0.95\n\n[gates.slices.access]\nmin_pass_rate = 1.0\nmin_cases = 1",
+    },
+  ];
+  const steps = [...document.querySelectorAll("[data-step]")];
+  function progress(index) {
+    const w = workflow[index];
+    steps.forEach((s, i) =>
+      s.setAttribute("aria-pressed", String(i === index)),
+    );
+    $("step-details").textContent = w.text;
+    $("step-link").href = w.link;
+    $("step-link").textContent = w.title;
+    $("filename").textContent = w.file;
+    const code = $("configure");
+    code.replaceChildren();
+    for (const part of w.code.split(
+      /(\[[^\n\]]+\]|"[^"\n]*"|#[^\n]*|\b[0-9]+\.?[0-9]*\b)/g,
+    )) {
+      const style = part.startsWith("[")
+        ? "group"
+        : part.startsWith('"')
+          ? "literal"
+          : part.startsWith("#")
+            ? "comment"
+            : "";
+      code.append(node("span", style, part));
+    }
+    animate(code.parentElement);
+  }
+  steps.forEach((b, i) => b.addEventListener("click", () => progress(i)));
+  progress(0);
+  if (!motion.matches && "IntersectionObserver" in window) {
+    const observer = new IntersectionObserver(
+      (entries) =>
+        entries.forEach((e) => {
+          if (!e.isIntersecting) return;
+          e.target.classList.add("arrived");
+          observer.unobserve(e.target);
+        }),
+      { threshold: 0.04 },
+    );
+    for (const part of document.querySelectorAll(
+      ".section h2,.lab,.receipt-trace,.steps>div,.tool-story h3,.editor",
+    )) {
+      part.classList.add("reveal");
+      observer.observe(part);
+    }
+  }
 }
 
-if (document.querySelector("#records")) setUpDemo();
+if (document.getElementById("records")) setUpDemo();
 
 if (document.querySelector(".contents")) {
   const sections = Array.from(
