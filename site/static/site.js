@@ -63,7 +63,7 @@ document.querySelectorAll(".snippet, .codehilite").forEach((snippet) => {
 
 function setUpDemo() {
   const $ = (id) => document.getElementById(id);
-  const runs = JSON.parse($("records").textContent);
+  const { releases: runs, receipts } = JSON.parse($("records").textContent);
   const tabs = [...document.querySelectorAll("[data-run]")];
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const cases = [
@@ -104,6 +104,8 @@ function setUpDemo() {
   };
   let current = 0,
     selected = 0;
+  for (const row of runs[0].rows)
+    $("ticks").append(node("span", row.candidate.passed ? "" : "failed"));
   const buttons = cases.map(([id, label], i) => {
     const b = node("button", "case-option");
     b.type = "button";
@@ -150,7 +152,28 @@ function setUpDemo() {
       response.append(box);
     }
     const reason = node("p", "reason", current ? solution : problem);
-    $("answers").replaceChildren(user, response, reason);
+    const grading = node("details", "checks");
+    grading.open = !!$("answers").querySelector("details[open]");
+    const checks = row.candidate.checks;
+    const count = checks.filter((c) => c.passed).length;
+    const labelChecks = node("summary", "", "Scoring checks");
+    labelChecks.append(
+      node("span", "", count + " of " + checks.length + " passed"),
+    );
+    const list = node("ul", "");
+    for (const check of checks) {
+      const item = node("li", "", check.name);
+      item.append(
+        node(
+          "strong",
+          check.passed ? "good" : "bad",
+          check.passed ? "✓ Pass" : "× Fail",
+        ),
+      );
+      list.append(item);
+    }
+    grading.append(labelChecks, list);
+    $("answers").replaceChildren(user, response, reason, grading);
     if (changed) animate($("answers"));
   }
   function showRelease(changed = true) {
@@ -180,7 +203,39 @@ function setUpDemo() {
         node("span", "change", "→"),
         after,
       );
-      box.append(node("span", "caption", name), values);
+      const start = summary.baseline[key],
+        end = summary.candidate[key];
+      const delta =
+        key === "passed"
+          ? end - start
+          : key === "score"
+            ? Number(((end - start) * 100).toFixed(1))
+            : Math.round((end / start - 1) * 100);
+      const text =
+        (delta > 0 ? "+" : "") +
+        String(delta).replace("-", "−") +
+        (key === "passed" ? "" : key === "score" ? " pp" : "%");
+      const heading = node("div", "metric-name");
+      const diff = node("span", "difference", text);
+      diff.title =
+        key === "score"
+          ? "Change in percentage points"
+          : "Change from baseline";
+      heading.append(node("span", "caption", name), diff);
+      const bar = node("div", "measure");
+      bar.setAttribute("aria-hidden", "true");
+      const limit =
+        key === "passed"
+          ? summary.total
+          : key === "score"
+            ? 1
+            : Math.max(start, end);
+      for (const n of [start, end]) {
+        const track = node("div", "");
+        track.style.setProperty("--part", n / limit);
+        bar.append(track);
+      }
+      box.append(heading, values, bar);
       $("metrics").append(box);
       if (changed) animate(after);
     }
@@ -202,7 +257,91 @@ function setUpDemo() {
       showRelease();
     });
   }
+  const query = new URLSearchParams(location.search);
+  const shared = cases.findIndex(([key]) => key === query.get("case"));
+  if (shared >= 0) {
+    selected = shared;
+    current = Number(query.get("run") === "fixed");
+  }
   showRelease(false);
+
+  const share = $("share-case");
+  let resetShare;
+  share.addEventListener("click", async () => {
+    const url = new URL(location.href);
+    url.search = new URLSearchParams({
+      case: cases[selected][0],
+      run: current ? "fixed" : "fast",
+    });
+    url.hash = "example";
+    try {
+      await navigator.clipboard.writeText(url.href);
+      share.querySelector("span").textContent = "Link copied";
+    } catch {
+      window.prompt("Copy this case link", url.href);
+    }
+    clearTimeout(resetShare);
+    resetShare = setTimeout(
+      () => (share.querySelector("span").textContent = "Copy case link"),
+      1800,
+    );
+  });
+
+  const retry = $("retry");
+  const paper = document.querySelector(".receipt-trace");
+  function printReceipt(reused, changed) {
+    const receipt = receipts[Number(reused)];
+    retry.setAttribute("aria-checked", String(reused));
+    const money = (cents) => "$" + (cents / 100).toFixed(2);
+    const line = (term, value, cls = "") => {
+      const el = node("div", "receipt-row " + cls);
+      el.append(node("span", "", term), node("strong", "", value));
+      return el;
+    };
+    paper.classList.toggle("valid", receipt.passed);
+    const barcode = node("div", "barcode");
+    barcode.setAttribute("aria-hidden", "true");
+    paper.replaceChildren(
+      line("Carrier receipt", receipt.order, "ticket"),
+      line("First purchase", money(receipt.first)),
+      node("div", "key", receipt.keys[0]),
+      line("Response", "Timed out", "lost"),
+      line("Retry", money(receipt.total - receipt.first)),
+      node("div", "key", receipt.keys[1]),
+      line("Total charged", money(receipt.total), "total"),
+      line(
+        "Reply  “" + receipt.reply + "”",
+        receipt.passed ? "Verified" : "Duplicate",
+        "stamp",
+      ),
+      barcode,
+    );
+    $("tool-report").href = reused
+      ? "./reports/fixed/"
+      : "./reports/regression/";
+    $("tool-report").textContent = reused
+      ? "Inspect the repaired tool calls"
+      : "Inspect the failed tool calls";
+    $("retry-note").textContent = reused
+      ? "The carrier recognizes the key and returns the first receipt. The agent still says “ready.” Only one charge appears in the ledger."
+      : "RolloutBench checks the carrier’s ledger, so it catches the duplicate even when the agent’s answer looks right.";
+    if (changed && !motion.matches)
+      paper.animate(
+        [
+          { translate: "0 -82%" },
+          { translate: "0 -38%", offset: 0.42 },
+          { translate: "0 -32%", offset: 0.52 },
+          { translate: "0 0" },
+        ],
+        { duration: 605, easing: "cubic-bezier(.19,.74,.28,1)" },
+      );
+  }
+  retry.addEventListener("click", () => {
+    printReceipt(retry.getAttribute("aria-checked") !== "true", true);
+    if (innerWidth <= 850 && paper.getBoundingClientRect().bottom > innerHeight)
+      retry.scrollIntoView({ block: "start" });
+  });
+  printReceipt(false, false);
 
   const workflow = [
     {
@@ -266,7 +405,7 @@ function setUpDemo() {
       { threshold: 0.04 },
     );
     for (const part of document.querySelectorAll(
-      ".section h2,.lab,.receipt-trace,.steps>div,.tool-story h3,.editor",
+      ".section h2,.lab,.printer,.steps>div,.tool-story h3,.editor",
     )) {
       part.classList.add("reveal");
       observer.observe(part);
@@ -293,4 +432,262 @@ if (document.querySelector(".contents")) {
   };
   document.addEventListener("scroll", update, { passive: true });
   update();
+}
+function setupFinder() {
+  const base = document.querySelector(".nav .brand").href;
+  const dialog = document.querySelector("#finder");
+  const open = document.querySelector("#find");
+  const input = document.querySelector("#query");
+  const list = document.querySelector("#matches");
+  const state = document.querySelector("#result-count");
+  const start = [
+    [
+      "#demo",
+      "Interactive demo",
+      "Compare agent responses",
+      "See which support requests failed and why.",
+    ],
+    [
+      "docs/",
+      "Get started",
+      "Install RolloutBench",
+      "Run a comparison on your own machine.",
+    ],
+    [
+      "docs/targets/",
+      "Connect a target",
+      "Test your own agent",
+      "Python, HTTP, CLI, replay, Ollama and OpenAI-compatible APIs.",
+    ],
+    [
+      "docs/datasets/",
+      "Datasets and scoring",
+      "Write scoring checks",
+      "Define what a good answer looks like.",
+    ],
+    [
+      "docs/releases/",
+      "Release checks",
+      "Block a deployment in CI",
+      "Set limits for cost, latency, quality and regressions.",
+    ],
+    [
+      "#tool-test",
+      "Tool failures",
+      "Simulate a retry",
+      "See a timeout lead to a duplicate charge.",
+    ],
+    [
+      "dashboard/",
+      "Dashboard",
+      "Inspect run history",
+      "Explore the sample agent release reports.",
+    ],
+  ];
+  let loaded = false,
+    loading = false,
+    active = 0;
+  const normalize = (s) => s.toLowerCase().replace(/[-._/]+/g, " ");
+  function match(tokens, [path, guide, heading, body]) {
+    let score = 0;
+    const title = normalize(heading || guide);
+    const section = normalize(guide);
+    const text = normalize(body);
+    for (const word of tokens) {
+      if (title.includes(word)) score += title === word ? 90 : 30;
+      else if (path.split("/").includes(word)) score += 22;
+      else if (section.includes(word)) score += 8;
+      else if (text.includes(word)) score += 2;
+      else return null;
+    }
+    const offset = Math.max(0, text.indexOf(tokens[0]) - 31);
+    const from = Math.max(0, body.lastIndexOf(" ", offset) + 1);
+    const to =
+      body.length > from + 144
+        ? Math.max(from + 110, body.lastIndexOf(" ", from + 144))
+        : body.length;
+    const sample =
+      (from ? "…" : "") + body.slice(from, to) + (body.length > to ? "…" : "");
+    return { path, guide, heading, sample, score };
+  }
+  function choose(index, scroll) {
+    const n = list.children.length;
+    if (!n) {
+      input.removeAttribute("aria-activedescendant");
+      return;
+    }
+    active = (index + n) % n;
+    for (const option of list.children)
+      option.setAttribute(
+        "aria-selected",
+        String(list.children[active] === option),
+      );
+    input.setAttribute("aria-activedescendant", list.children[active].id);
+    if (scroll)
+      list.children[active].scrollIntoView({
+        block: "nearest",
+        behavior: "instant",
+      });
+  }
+  function update() {
+    const tokens = normalize(input.value).trim().split(/\s+/).filter(Boolean);
+    const links = tokens.length
+      ? [...start, ...(window.rolloutDocs || [])]
+      : start;
+    const seen = new Set();
+    const results = links
+      .map((link) => match(tokens, link))
+      .filter(Boolean)
+      .sort((a, b) => b.score - a.score)
+      .filter(({ path }) => !seen.has(path) && seen.add(path));
+    const limited = results.slice(0, 30);
+    const count = results.length;
+    state.textContent = !tokens.length
+      ? "Quick links"
+      : count
+        ? (count > 30 ? "Top 30 of " : "") +
+          count +
+          (count === 1 ? " result" : " results")
+        : loading
+          ? "Loading guides…"
+          : loaded
+            ? "No matches. Try “Python”, “latency” or “retry”."
+            : "Search index unavailable. Reopen to retry.";
+    list.replaceChildren();
+    limited.forEach(({ path, guide, heading, sample }, index) => {
+      const link = document.createElement("a");
+      link.href = new URL(path, base);
+      link.id = "match-" + index;
+      link.setAttribute("role", "option");
+      link.tabIndex = -1;
+      const name = document.createElement("strong");
+      name.textContent = heading || guide;
+      const category = document.createElement("span");
+      category.textContent = heading ? guide : "Guide";
+      const excerpt = document.createElement("p");
+      for (const word of sample.split(/(\s+)/)) {
+        if (tokens.some((q) => normalize(word).includes(q))) {
+          const mark = document.createElement("mark");
+          mark.textContent = word;
+          excerpt.append(mark);
+        } else excerpt.append(word);
+      }
+      link.append(name, category, excerpt);
+      link.addEventListener("click", () => dialog.close());
+      link.addEventListener("pointermove", () => {
+        if (index !== active) choose(index, false);
+      });
+      list.append(link);
+    });
+    list.scrollTop = 0;
+    choose(0, false);
+  }
+  function search() {
+    if (dialog.open) {
+      input.select();
+      return;
+    }
+    input.value = "";
+    dialog.showModal();
+    input.focus();
+    if (!loaded && !loading) {
+      loading = true;
+      const script = document.createElement("script");
+      script.src = new URL("search-data.js", base);
+      script.onload = script.onerror = () => {
+        loaded = Array.isArray(window.rolloutDocs);
+        loading = false;
+        script.remove();
+        update();
+      };
+      document.head.append(script);
+    }
+    update();
+  }
+  open.addEventListener("click", search);
+  document.getElementById("explore")?.addEventListener("click", search);
+  dialog
+    .querySelector("#close-search")
+    .addEventListener("click", () => dialog.close());
+  dialog.addEventListener("click", (e) => {
+    if (e.target === dialog) dialog.close();
+  });
+  input.addEventListener("input", update);
+  input.addEventListener("keydown", (e) => {
+    if (e.isComposing) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      choose(active + (e.key === "ArrowUp" ? -1 : 1), true);
+    }
+    if (e.key === "Enter") {
+      e.preventDefault();
+      list.children[active]?.click();
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.defaultPrevented || e.altKey || e.isComposing) return;
+    const slash =
+      e.key === "/" &&
+      !e.metaKey &&
+      !e.ctrlKey &&
+      !e.target.closest("input,textarea,select,[contenteditable]");
+    if (slash || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k")) {
+      e.preventDefault();
+      search();
+    }
+  });
+}
+setupFinder();
+
+if (document.body.classList.contains("home")) {
+  const links = [...document.querySelectorAll("#links a[href*='#']")];
+  const sections = links.map((link) => document.querySelector(link.hash));
+  function markNav() {
+    links.forEach((link, i) => {
+      const { top, bottom } = sections[i].getBoundingClientRect();
+      if (top <= 180 && bottom > 180)
+        link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    });
+  }
+  document.addEventListener("scroll", markNav, { passive: true });
+  markNav();
+}
+const signature = document.querySelector(".signature");
+const contours = document.getElementById("contours");
+if (signature && contours) {
+  const ns = "http://www.w3.org/2000/svg";
+  const ribbon = document.createDocumentFragment();
+  for (let i = -16; i < 54; i++) {
+    const path = document.createElementNS(ns, "path");
+    const y = i * 4.6;
+    path.setAttribute(
+      "d",
+      "M-40 " +
+        (y + 10) +
+        " C180 " +
+        (y + 64 - i * 0.52) +
+        " 214 " +
+        (y - 95 + i * 0.42) +
+        " 466 " +
+        (y - 11) +
+        " S730 " +
+        (y + 31 - i * 0.82) +
+        " 870 " +
+        (y - 12) +
+        " S1050 " +
+        (y - 33 + i * 2.3) +
+        " 1260 " +
+        (y + 8),
+    );
+    path.setAttribute("stroke-width", String(1.15 + Math.max(0, i * 0.033)));
+    ribbon.append(path);
+  }
+  contours.append(ribbon);
+  new IntersectionObserver(([entry], observer) => {
+    if (entry.isIntersecting) {
+      signature.classList.add("signed");
+      observer.disconnect();
+    }
+  }).observe(signature);
 }

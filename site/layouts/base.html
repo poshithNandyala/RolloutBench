@@ -16,7 +16,7 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="RolloutBench flags regressions when comparing two AI agent releases.">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="icon" type="image/svg+xml" href="{{root}}mark.svg">
+  <link rel="icon" type="image/svg+xml" href="{{root}}mark.svg?v=2">
   <link rel="preload" href="{{root}}fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="{{root}}fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{{root}}{{css}}">
@@ -26,24 +26,47 @@
 <body class="{{page}}">
   <a href="#content" class="skip">Skip to content</a>
   <header class="topbar"><div class="frame nav">
-    <a href="{{root}}" class="brand" aria-label="RolloutBench home"><img src="{{root}}mark.svg" width="32" height="32" alt="">RolloutBench</a>
+    <a href="{{root}}" class="brand" aria-label="RolloutBench home"><img src="{{root}}mark.svg?v=2" width="32" height="32" alt="">RolloutBench</a>
     <nav id="links" aria-label="Main">
       <a href="{{root}}#demo">Live demo</a>
       <a href="{{root}}#integrations">Integrations</a>
       <a href="{{root}}#quickstart">Quickstart</a>
       <a href="{{root}}docs/" {{active}}>Docs</a>
     </nav>
-    <a class="button github" href="{{repo}}"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 .65C5.63.65.5 5.88.5 12.24c0 5.1 3.29 9.44 7.85 10.96.58.11.79-.25.79-.55l-.02-2.17c-3.2.7-3.87-1.38-3.87-1.38-.52-1.34-1.27-1.7-1.27-1.7-1.05-.73.08-.72.08-.72 1.16.08 1.77 1.2 1.77 1.2 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.56-.3-5.25-1.29-5.25-5.72 0-1.27.45-2.3 1.18-3.11-.12-.3-.51-1.48.11-3.07 0 0 .97-.31 3.17 1.19A10.9 10.9 0 0 1 12 6.19c.98 0 1.95.13 2.88.39 2.2-1.5 3.16-1.19 3.16-1.19.63 1.59.24 2.77.12 3.07.74.81 1.19 1.84 1.19 3.11 0 4.44-2.7 5.41-5.27 5.7.41.36.78 1.07.78 2.16l-.02 3.22c0 .3.21.67.8.55 4.58-1.52 7.86-5.86 7.86-10.96C23.5 5.88 18.37.65 12 .65Z"/></svg>GitHub</a>
+    <button type="button" id="find" aria-label="Search documentation" aria-haspopup="dialog" aria-keyshortcuts="/ Control+k Meta+k" title="Search documentation (/)">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><kbd>/</kbd>
+    </button>
+    <a class="button github" aria-label="GitHub" href="{{repo}}"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 .65C5.63.65.5 5.88.5 12.24c0 5.1 3.29 9.44 7.85 10.96.58.11.79-.25.79-.55l-.02-2.17c-3.2.7-3.87-1.38-3.87-1.38-.52-1.34-1.27-1.7-1.27-1.7-1.05-.73.08-.72.08-.72 1.16.08 1.77 1.2 1.77 1.2 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.56-.3-5.25-1.29-5.25-5.72 0-1.27.45-2.3 1.18-3.11-.12-.3-.51-1.48.11-3.07 0 0 .97-.31 3.17 1.19A10.9 10.9 0 0 1 12 6.19c.98 0 1.95.13 2.88.39 2.2-1.5 3.16-1.19 3.16-1.19.63 1.59.24 2.77.12 3.07.74.81 1.19 1.84 1.19 3.11 0 4.44-2.7 5.41-5.27 5.7.41.36.78 1.07.78 2.16l-.02 3.22c0 .3.21.67.8.55 4.58-1.52 7.86-5.86 7.86-10.96C23.5 5.88 18.37.65 12 .65Z"/></svg><span>GitHub</span></a>
     <button class="menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="links"><span></span><span></span></button>
   </div></header>
+  <dialog id="finder" aria-label="Search RolloutBench">
+    <div class="finder-line">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+      <input id="query" role="combobox" aria-label="Search docs and examples" aria-controls="matches" aria-expanded="true" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Search docs and examples" autofocus>
+      <button type="button" aria-label="Esc, close search" id="close-search">Esc</button>
+    </div>
+    <div id="result-count" role="status"></div>
+    <div id="matches" role="listbox" aria-label="Search results"></div>
+    <div class="finder-help">↑ ↓ &nbsp; Navigate &nbsp;&nbsp;&nbsp; ↵ &nbsp; Open</div>
+  </dialog>
   <main id="content">{{content}}</main>
   <footer><div class="frame foot">
-    <div class="identity"><a class="brand" href="{{root}}"><img src="{{root}}mark.svg" width="30" height="30" alt="">RolloutBench</a>
+    <div class="identity"><a class="brand" href="{{root}}"><img src="{{root}}mark.svg?v=2" width="30" height="30" alt="">RolloutBench</a>
     <p>Open source. Maintained by <a href="https://github.com/poshithNandyala">poshithNandyala</a>.</p></div>
     <nav aria-label="Product"><strong>Product</strong><a href="{{root}}#demo">Live demo</a><a href="{{root}}dashboard/">Example dashboard</a><a href="{{root}}#quickstart">Quickstart</a><a href="{{root}}#faq">FAQ</a></nav>
     <nav aria-label="Resources"><strong>Learn</strong><a href="{{root}}docs/">Documentation</a><a href="{{root}}docs/examples/">Examples</a><a href="{{root}}docs/datasets/">Scoring</a><a href="{{root}}docs/releases/">CI checks</a></nav>
     <nav aria-label="Community"><strong>Open source</strong><a href="{{repo}}">GitHub</a><a href="{{repo}}/releases">Releases</a><a href="{{repo}}/issues">Issues</a><a href="{{repo}}/blob/main/CONTRIBUTING.md">Contribute</a></nav>
-    </div><div class="frame legal"><a href="{{repo}}/blob/main/LICENSE">MIT license</a><a href="#content">Back to top</a></div>
+    </div>
+    <div class="frame signature" aria-hidden="true"><svg viewBox="0 0 1200 178" preserveAspectRatio="xMidYMid meet" focusable="false">
+      <defs><clipPath id="nameplate"><text x="-10" y="153" textLength="1203" lengthAdjust="spacingAndGlyphs">RolloutBench</text></clipPath>
+       <linearGradient id="tint" x2="0" y2="1"><stop stop-color="#94dfbd"/><stop offset="1" stop-color="#285448"/></linearGradient>
+      </defs>
+      <g clip-path="url(#nameplate)">
+        <path fill="url(#tint)" d="M0 0h1200v178H0z"/>
+        <g id="contours" stroke="#071f19" fill="none"></g>
+      </g>
+    </svg></div>
+    <div class="frame legal"><a href="{{repo}}/blob/main/LICENSE">MIT license</a><a href="#content">Back to top</a></div>
   </footer>
 </body>
 </html>

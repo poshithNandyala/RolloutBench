@@ -102,7 +102,27 @@ def build_reports(out):
     dashboard = out / "dashboard"
     dashboard.mkdir(parents=True, exist_ok=True)
     (dashboard / "index.html").write_text(journal._dashboard(runs), encoding="utf8")
-    return runs
+    receipts = []
+    for report in (shipping, repaired):
+        rows = report.to_dict(include_values=True)["rows"]
+        charge = next(r for r in rows if r["id"] == "single-parcel::buy_label#1::after")
+        receipt = charge["candidate"]
+        first, retry = (e for e in receipt["events"] if e["tool"] == "buy_label")
+        if first["result"] != "timeout_after" or retry["result"] != "ok":
+            raise ValueError("Check the retry example before publishing the receipt.")
+        receipts.append(
+            {
+                "keys": [first["kwargs"]["key"], retry["kwargs"]["key"]],
+                "first": next(
+                    x["after"] for x in first["changes"] if x["path"] == "/postage_cents"
+                ),
+                "total": receipt["state"]["postage_cents"],
+                "order": receipt["output"]["order"],
+                "reply": receipt["output"]["status"],
+                "passed": receipt["status"] == "pass",
+            }
+        )
+    return {"releases": runs, "receipts": receipts}
 
 
 def doc_link(href: str, root: str) -> str:
@@ -121,6 +141,11 @@ def doc_link(href: str, root: str) -> str:
 
 
 def docs(out):
+    index = []
+
+    def plain(fragment):
+        return " ".join(html.unescape(re.sub("<[^>]*>", " ", fragment)).split())
+
     for slug, title, source in SECTIONS:
         root = "../" if slug else "./"
         text = source.read_text(encoding="utf8")
@@ -130,6 +155,12 @@ def docs(out):
             extension_configs={"codehilite": {"guess_lang": False}, "toc": {"toc_depth": "2-3"}},
         )
         article = md.convert(text)
+        path = "docs/" + (slug + "/" if slug else "")
+        sections = re.split(r'<h[23] id="([^"]+)">(.+?)</h[23]>', article)
+        index.append([path, title, "", plain(sections[0])])
+        for i in range(1, len(sections), 3):
+            anchor, heading, body = sections[i : i + 3]
+            index.append([f"{path}#{anchor}", title, plain(heading), plain(body)])
         article = re.sub(
             r'href="([^"]+)"',
             lambda match, root=root: f'href="{doc_link(match[1], root)}"',
@@ -160,11 +191,15 @@ def docs(out):
         )
         page(
             out,
-            "docs/" + (slug + "/" if slug else ""),
+            path,
             f"{title} | RolloutBench",
             f"{title}. Compare AI releases and test agent tool calls with RolloutBench.",
             shell,
         )
+    (out / "search-data.js").write_text(
+        "window.rolloutDocs = " + json.dumps(index, separators=(",", ":")) + ";",
+        encoding="utf8",
+    )
 
 
 def build(out):
@@ -176,6 +211,7 @@ def build(out):
         "home.html",
         repo=REPO,
         terrain=asset("terrain.js"),
+        relief=asset("relief.js"),
         install=INSTALL.replace("RolloutBench/", "RolloutBench/<wbr>"),
         version=__version__,
         releases=payload.replace("<", r"\u003c").replace(">", r"\u003e").replace("&", r"\u0026"),

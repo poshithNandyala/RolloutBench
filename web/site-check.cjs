@@ -115,7 +115,10 @@ async function check() {
         );
         assert.equal(await find("#answers .answer").count(), 2);
         assert.equal(await find("#answers .request").innerText(), original);
-        assert.equal(await find("#answers .bad").count(), repaired ? 0 : 1);
+        assert.equal(
+          await find("#answers .answer .bad").count(),
+          repaired ? 0 : 1,
+        );
         if (repaired)
           assert.notEqual(
             await find("#answers .answer").last().locator("p").innerText(),
@@ -123,8 +126,30 @@ async function check() {
           );
       }
     }
+    await find(".checks summary").click();
+    assert.ok(await find(".checks li").first().isVisible());
+    assert.equal(await find(".checks li .bad").count(), 0);
+    await find('[data-run="0"]').click();
+    assert.ok((await find(".checks li .bad").count()) > 0);
+    await find("#share-case").click();
+    const shared = await page.evaluate(() => window.copied);
+    assert.equal(shared, origin + "?case=guest-email&run=fast#example");
     await find(".case-option").first().click();
     assert.match(await find("#answers .request").innerText(), /headphones/);
+    await open(shared.slice(origin.length));
+    assert.equal(
+      await find('.case-option[aria-pressed="true"]').getAttribute("data-id"),
+      "guest-email",
+    );
+    await find('[data-run="1"]').click();
+    await find("#share-case").click();
+    const fixedLink = await page.evaluate(() => window.copied);
+    await open(fixedLink.slice(origin.length));
+    assert.equal(
+      await find('.case-option[aria-pressed="true"]').getAttribute("data-id"),
+      "guest-email",
+    );
+    assert.match(await find("#verdict").innerText(), /Passed/);
     for (const [index, fragment] of [
       "[candidate]",
       "sign-in",
@@ -134,13 +159,28 @@ async function check() {
       await find(".editor .copy").click();
       assert.ok((await page.evaluate(() => window.copied)).includes(fragment));
     }
+    for (const reuse of [false, true, false]) {
+      if ((await find("#retry").getAttribute("aria-checked")) !== String(reuse))
+        await find("#retry").press("Space");
+      const keys = await find(".receipt-trace .key").allTextContents();
+      assert.equal(keys[0] === keys[1], reuse);
+      assert.equal(
+        await find(".receipt-trace .total strong").innerText(),
+        reuse ? "$7.50" : "$15.00",
+      );
+      assert.match(await find(".stamp").innerText(), /ready/);
+      assert.equal(
+        await find("#tool-report").getAttribute("href"),
+        reuse ? "./reports/fixed/" : "./reports/regression/",
+      );
+    }
     await find(".steps .copy").first().click();
     const cmd = await page.evaluate(() => window.copied);
     assert.match(
       cmd,
       /^python -m pip install https:\/\/github\.com\/poshithNandyala\/RolloutBench\/archive\/refs\/tags\/v[\d.]+\.zip$/,
     );
-    await find("summary").first().press("Enter");
+    await find("#faq summary").first().press("Enter");
     assert.equal(await find("details[open]").count(), 1);
     await fits(390);
     await find(".menu").click();
@@ -154,7 +194,32 @@ async function check() {
     await find("article h1").waitFor();
     assert.equal(page.url(), origin + "docs/targets/");
 
-    const links = new Set();
+    await page.keyboard.press("/");
+    await page.waitForFunction(() => Array.isArray(window.rolloutDocs));
+    const links = new Set(
+      await page.evaluate(
+        (root) => window.rolloutDocs.map(([path]) => new URL(path, root).href),
+        origin,
+      ),
+    );
+    await find("#query").fill("ollama");
+    assert.equal(
+      await find("#match-0").getAttribute("href"),
+      origin + "docs/ollama/",
+    );
+    await page.keyboard.press("ArrowDown");
+    assert.equal(
+      await find("#query").getAttribute("aria-activedescendant"),
+      "match-1",
+    );
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("Enter");
+    await page.waitForURL(origin + "docs/ollama/");
+    await find("#find").click();
+    await find("#query").fill("noresultsfoundxyz");
+    assert.equal(await find("#matches a").count(), 0);
+    await page.keyboard.press("Escape");
+    assert.ok(await find("#finder").isHidden());
     const ids = new Map();
     for (const url of [
       "",
@@ -225,7 +290,7 @@ async function check() {
     );
     assert.deepEqual(errors, []);
     console.log(
-      `Passed ${live ? "live" : "local"} site checks: 6 demo states, dashboard history, 3 workflow examples, 5 viewport widths, ${links.size} internal links, 3 reports and share image.`,
+      `Passed ${live ? "live" : "local"} site checks: 6 demo states, shared cases, both retries, search, dashboard history, 3 workflow examples, 5 viewport widths, ${links.size} internal links, 3 reports and share image.`,
     );
   } finally {
     await browser.close();

@@ -1,4 +1,4 @@
-// Render the hero artwork locally when its geometry changes. Only two WebP files ship.
+// Render the hero artwork locally when its geometry changes. The static fallback and interactive surface use the same equation.
 const { chromium } = require("playwright-core");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -8,40 +8,7 @@ function paint(small) {
   const bump = (x) => exp(-x * x);
   const clamp = (x) => Math.max(0, Math.min(1, x));
   const mix = (x, y, u) => x + (y - x) * u;
-  const wave = (x, z) => {
-    const offset = sin(x * 9 - z * 5.3) * 0.013 + sin(x * 23 + z * 6.5) * 0.006;
-    const y = z + offset;
-    const p = x + sin(y * 8 + x * 12) * 0.009;
-    const summit =
-      0.59 *
-      bump((p - 0.775 - 0.066 * (y - 0.24)) / 0.111) *
-      bump((y - 0.24) / 0.206);
-    const ridge =
-      0.38 *
-      bump((p - 0.628 + 0.13 * (y - 0.37)) / 0.093) *
-      bump((y - 0.37) / 0.24);
-    const far = 0.39 * bump((p - 1.02) / 0.128) * bump((y - 0.08) / 0.19);
-    const ledge =
-      0.38 *
-      bump((p - 0.94 + 0.12 * (y - 0.54)) / 0.142) *
-      bump((y - 0.54) / 0.24);
-    const base =
-      0.8 +
-      0.357 * y -
-      0.138 * sin(x * 5.7 - 2.19 * y + 2.9) * bump((p - 0.87) / 0.35);
-    const rise = summit + ridge + far + ledge;
-    const erosion =
-      sin(p * 22 + y * 10 + 2 * sin(p * 7 - y * 8)) * 0.041 +
-      sin(p * 40 - y * 18) * 0.017 +
-      sin(p * 76 + sin(p * 10) * 3 + y * 25) * 0.007 +
-      sin(p * 129 + y * 17) * 0.003;
-    return (
-      base -
-      rise +
-      erosion * (rise * 1.4 + 0.14) -
-      0.07 * bump((p - 0.42 + y * 0.14) / 0.174) * bump((y - 0.72) / 0.22)
-    );
-  };
+
   function draw() {
     let seed = 6584343;
     const rand = () => {
@@ -108,7 +75,7 @@ function paint(small) {
       const z = i / slices,
         points = [];
       for (let j = 0; j <= cols; j++)
-        points.push(height(wave(left + (span * j) / cols, z)));
+        points.push(height(elevation(left + (span * j) / cols, z)));
       field.push(points);
     }
     for (let i = 0; i < slices; i++) {
@@ -195,7 +162,7 @@ function paint(small) {
       [0.613, 0.425],
       [0.77, 0.292],
       [0.92, 0.571],
-    ].map(([x, z]) => [(x - left) / span, height(wave(x, z)) / h]);
+    ].map(([x, z]) => [(x - left) / span, height(elevation(x, z)) / h]);
     return { image: canvas.toDataURL("image/webp", 0.885), positions };
   }
   return draw();
@@ -204,6 +171,9 @@ async function render() {
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   try {
     const page = await browser.newPage({ offline: true });
+    await page.addScriptTag({
+      path: path.resolve(__dirname, "../site/static/relief.js"),
+    });
     for (const small of [false, true]) {
       const file = small ? "summit-small.webp" : "summit.webp";
       const result = await page.evaluate(paint, small);

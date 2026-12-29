@@ -85,8 +85,13 @@ Open [the local site](http://127.0.0.1:8000/). Edit the templates in
 shipping and SQLite examples in a fresh directory. Keep examples free of
 private data because public reports include inputs, responses and tool arguments.
 
-The topographic artwork is generated locally. Run `node web/terrain.cjs`
-with Chrome installed to recreate the two WebP files if the geometry changes.
+Search indexes the guides and their level-two and level-three headings at build
+time. Press `/` on the site to check a guide or an anchor after a rename.
+
+The WebGL animation and the fallback artwork share the height field in
+`site/static/relief.js`. Run `node web/terrain.cjs` with Chrome installed to
+recreate the two WebP files if the geometry changes. Check marker placement
+on both layouts with reduced motion enabled and disabled.
 Geist, Geist Mono and Newsreader are distributed under the SIL Open Font
 License. Copies of the licenses are in `site/static/fonts/`.
 

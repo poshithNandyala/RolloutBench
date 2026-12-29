@@ -4,6 +4,7 @@
       <source media="(max-width: 850px)" srcset="./summit-small.webp">
       <img id="topography" src="./summit.webp" fetchpriority="high" width="2356" height="1209" alt="">
     </picture>
+    <canvas class="relief" aria-hidden="true"></canvas>
     <svg class="flight wide" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
       <path id="trace-line" d="M397 954 Q488 789 529 798 C559 799 581 699 613 623 S659 592 703 420 S746 364 770 264 S873 575 920 559 S991 341 1065 308"/>
       <use class="travel" href="#trace-line"/>
@@ -14,9 +15,9 @@
     </svg>
     <div class="sweep"></div>
     <div role="group" class="pin-map" aria-label="Inspect the three example regressions">
-      <a class="pin" data-case="return-day-31" href="#example" aria-label="01 Returns, inspect regression"><span>01 &nbsp;Returns</span></a>
-      <a class="pin" data-case="pending-charge" href="#example" aria-label="02 Billing, inspect regression"><span>02 &nbsp;Billing</span></a>
-      <a class="pin" data-case="guest-email" href="#example" aria-label="03 Permissions, inspect regression"><span>03 &nbsp;Permissions</span></a>
+      <a class="pin" data-case="return-day-31" href="#example" aria-label="01 Returns, inspect regression"><span>01 &nbsp;Returns<em aria-hidden="true">Late return approved</em></span></a>
+      <a class="pin" data-case="pending-charge" href="#example" aria-label="02 Billing, inspect regression"><span>02 &nbsp;Billing<em aria-hidden="true">Refund on a pending hold</em></span></a>
+      <a class="pin" data-case="guest-email" href="#example" aria-label="03 Permissions, inspect regression"><span>03 &nbsp;Permissions<em aria-hidden="true">Guest edits owner email</em></span></a>
     </div>
   </div>
   <div class="frame intro">
@@ -30,7 +31,7 @@
       </div>
     </div>
     <div class="legend">
-      <a href="#demo"><span class="pulse"></span>3 regressions in the sample run</a>
+      <a href="#demo" class="sample-readout"><span id="ticks" aria-hidden="true"></span><span>Sample run &nbsp;·&nbsp; <b>3 regressions</b> in 12 cases</span></a>
       <span class="hint">Select a marker to inspect</span>
       <button id="motion" type="button" aria-label="Pause animation" title="Pause animation"><svg viewBox="0 0 20 20" aria-hidden="true" class="ico"><path d="M7 5v10m6-10v10"/></svg></button>
     </div>
@@ -52,7 +53,7 @@
     </div>
     <div class="lab" id="example" role="region" aria-label="Compare support desk releases" tabindex="-1">
       <div class="lab-top">
-        <div class="run-name"><img src="./mark.svg" width="26" height="26" alt="">Support desk <span>/</span> <span id="comparison">v1 vs v2</span></div>
+        <div class="run-name"><img src="./mark.svg?v=2" width="26" height="26" alt="">Support desk <span>/</span> <span id="comparison">v1 vs v2</span></div>
         <div class="version" role="group" aria-label="Choose a release">
           <button type="button" aria-pressed="true" data-run="0">Fast update</button>
           <button type="button" aria-pressed="false" data-run="1">After fix</button>
@@ -63,6 +64,7 @@
         <div class="case-list">
           <div class="caption" id="case-heading">Regressions</div>
           <div id="case-buttons" role="group" aria-labelledby="case-heading"></div>
+          <button type="button" id="share-case"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 1 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 1 0 7 7l2-2"/></svg><span aria-live="polite">Copy case link</span></button>
         </div>
         <div class="answers" id="answers" aria-live="polite" aria-atomic="true"></div>
       </div>
@@ -94,15 +96,21 @@
         <div class="snippet"><pre><code id="configure"></code></pre></div>
       </div>
     </div>
-    <div class="tool-story">
-      <div class="receipt-trace" role="img" aria-label="Timeout after a tool write. Using a new key buys the same label twice.">
-        <div class="receipt-row"><span>buy_label</span><span class="pathline"></span><strong>+$7.50</strong></div>
-        <div class="receipt-row warn"><span>timeout</span><span class="pathline"></span><strong>Reply lost</strong></div>
-        <div class="receipt-row"><span>retry</span><span class="pathline"></span><strong>+$7.50</strong></div>
-        <div class="total"><span>Actual charge</span><strong>$15.00</strong></div>
+    <div class="tool-story" id="tool-test">
+      <div class="printer">
+        <div class="feed"></div>
+        <div class="paper-slot">
+          <div class="receipt-trace" aria-live="polite" aria-atomic="true"></div>
+        </div>
       </div>
-      <div><div class="kicker">Tool failures</div><h3>It said “ready.”<br>It charged twice.</h3><p>Check what your agent actually did. Simulate a timeout before or after a tool writes to a test service. Compare charges, tickets or database changes, even when the replies match.</p>
-      <a class="inline" href="./reports/regression/">Inspect the failed tool calls</a></div>
+      <div>
+        <div class="kicker">Tool failures</div>
+        <h3>It said “ready.”<br>It charged twice.</h3>
+        <p>The carrier sold the agent a $7.50 shipping label. The reply got lost. When the agent retried with a new purchase key, the carrier sold it another label.</p>
+        <button id="retry" type="button" role="switch" aria-checked="false"><span></span>Reuse the original key</button>
+        <p id="retry-note">RolloutBench checks the carrier’s ledger, so it catches the duplicate even when the agent’s answer looks right.</p>
+        <a class="inline" id="tool-report" href="./reports/regression/">Inspect the failed tool calls</a>
+      </div>
     </div>
   </div>
 </section>
@@ -127,7 +135,8 @@ rolloutbench run evaluation/bench.toml <span>--include-values</span> <span>--ope
   </div>
 </section>
 <section class="section faq" id="faq" aria-labelledby="faq-heading"><div class="frame split">
-  <div><div class="kicker">FAQ</div><h2 id="faq-heading">Good to know.</h2></div>
+  <div><div class="kicker">FAQ</div><h2 id="faq-heading">Good to know.</h2>
+      <button type="button" id="explore" class="inline">Search all guides</button></div>
   <div class="questions">
     <details><summary>What can I compare?</summary><p>Try two prompts on one model, swap the model while keeping the prompt fixed, or compare two implementations of an entire agent. Keep the requests and scoring rules the same. The <a href="./docs/examples/">examples</a> cover prompt changes, a Python-to-Node migration and replaying saved answers.</p></details>
     <details><summary>How does RolloutBench score an answer?</summary><p>You define the expected result for each input. Check exact values, JSON fields, patterns or token overlap, or write a custom Python grader. The quality score averages weighted checks. Pass rate counts trials that satisfy every check. <a href="./docs/datasets/">Explore grading rules</a>.</p></details>
@@ -137,4 +146,5 @@ rolloutbench run evaluation/bench.toml <span>--include-values</span> <span>--ope
     <details><summary>Is it free to use?</summary><p>RolloutBench is <a href="{{repo}}/blob/main/LICENSE">MIT licensed</a>. The CLI, offline dashboard and local examples are free. Providers can charge for requests you send to their services.</p></details>
   </div>
 </div></section>
+<script src="./{{relief}}" defer></script>
 <script src="./{{terrain}}" defer></script>
