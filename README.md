@@ -1,4 +1,4 @@
-# RolloutBench
+# [RolloutBench](https://poshithnandyala.github.io/RolloutBench/)
 
 [![CI](https://github.com/poshithNandyala/RolloutBench/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/poshithNandyala/RolloutBench/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-276477)](pyproject.toml)
@@ -8,7 +8,7 @@
 
 RolloutBench runs your Python agent against disposable tools. It injects the same timeout on either side of each write, compares two versions, and shows the exact step where their effects diverge. The standard library is the only runtime dependency.
 
-[Try the demo](#try-it) · [Test your agent](docs/guide.md) · [Inspect a SQLite example](examples/sqlite_outbox.py) · [Use a local model](docs/ollama.md) · [Releases](https://github.com/poshithNandyala/RolloutBench/releases)
+[Interactive demo](https://poshithnandyala.github.io/RolloutBench/#demo) · [Quickstart](https://poshithnandyala.github.io/RolloutBench/#quickstart) · [Documentation](https://poshithnandyala.github.io/RolloutBench/docs/) · [Releases](https://github.com/poshithNandyala/RolloutBench/releases)
 
 ## The bug a transcript can miss
 

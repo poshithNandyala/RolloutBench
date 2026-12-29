@@ -14,9 +14,10 @@ dependencies = []
 keywords = ["agent", "testing", "reliability", "fault-injection", "idempotency"]
 
 [project.urls]
+Homepage = "https://poshithnandyala.github.io/RolloutBench/"
 Source = "https://github.com/poshithNandyala/RolloutBench"
 Issues = "https://github.com/poshithNandyala/RolloutBench/issues"
-Documentation = "https://github.com/poshithNandyala/RolloutBench/blob/main/docs/guide.md"
+Documentation = "https://poshithnandyala.github.io/RolloutBench/docs/"
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.9", "coverage>=7", "build>=1.2", "mypy>=1.15"]

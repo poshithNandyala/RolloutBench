@@ -53,6 +53,29 @@ For the automated browser check, install Chrome, run both `rolloutbench demo`
 then run `node web/verify.cjs`. Find the screenshots under `.runs/` for
 visual review.
 
+## Preview the website
+
+With Chrome and Node.js 24 installed, run these commands from the checkout.
+
+```sh
+python -m pip install -r site/requirements.txt
+npm ci --ignore-scripts --prefix web
+python site/build.py
+node web/site-check.cjs
+python -m http.server 8000 --bind 127.0.0.1 --directory site/dist
+```
+
+Open [the local site](http://127.0.0.1:8000/). Edit the templates in
+`site/layouts/`, the assets in `site/static/` or the Markdown guides in
+`site/` and `docs/`, then rebuild and refresh. The build runs the synthetic
+shipping and SQLite examples in a fresh directory. Keep examples free of
+private data because the public reports include tool arguments and results.
+The two Geist fonts in `site/static/fonts/` are distributed under the SIL
+Open Font License in that directory.
+
+The Pages workflow rebuilds and checks the site for relevant changes on
+`main`. Run `node web/site-check.cjs --live` to check the deployed version.
+
 ## Before opening a pull request
 
 ```sh
