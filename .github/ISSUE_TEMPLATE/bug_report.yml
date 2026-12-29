@@ -1,0 +1,28 @@
+name: Bug report
+description: Reproduce a wrong result, unexpected error or report problem.
+body:
+  - type: markdown
+    attributes:
+      value: Use synthetic data. Remove credentials, private prompts, identifying names and customer traces.
+  - type: textarea
+    id: behavior
+    attributes:
+      label: What happened and what did you expect?
+      description: For a grading issue, include the expected side effects and the observed state.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: How can we reproduce it?
+      description: Share the smallest local example or demo command, including the row ID and timeout phase if relevant.
+      placeholder: rolloutbench demo --only "single-parcel::buy_label#1::after"
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Include rolloutbench --version, python --version, operating system and browser for report issues.
+    validations:
+      required: true

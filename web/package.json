@@ -1,0 +1,16 @@
+{
+  "name": "rolloutbench-inspector",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "test": "node verify.cjs",
+    "format": "prettier --write src/report.ts verify.cjs ../rolloutbench/assets/report.css"
+  },
+  "devDependencies": {
+    "playwright-core": "1.62.1",
+    "prettier": "3.6.2",
+    "typescript": "5.9.3"
+  }
+}

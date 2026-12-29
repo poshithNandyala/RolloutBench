@@ -1,0 +1,74 @@
+name: CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: "3.11"
+          - os: windows-latest
+            python: "3.14"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install ".[dev]"
+      - run: python -m pytest -q
+
+      - name: Lint, format and type checks
+        if: runner.os == 'Linux'
+        run: |
+          python -m ruff check
+          python -m ruff format --check
+          python -m mypy rolloutbench
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: runner.os == 'Linux'
+        with:
+          node-version: "24"
+      - name: Verify the bundled report matches its TypeScript source
+        if: runner.os == 'Linux'
+        working-directory: web
+        run: |
+          git ls-files --error-unmatch ../rolloutbench/assets/report.js
+          npm ci --ignore-scripts
+          npm run build
+          git diff --exit-code -- ../rolloutbench/assets/report.js
+      - name: Check the offline report in desktop and mobile viewports
+        if: runner.os == 'Linux'
+        run: |
+          python -m rolloutbench demo || test "$?" = 1
+          python -m rolloutbench demo --fixed
+          node web/verify.cjs
+      - name: Test the wheel in an empty environment outside the checkout
+        if: runner.os == 'Linux'
+        run: |
+          python -m build --wheel
+          python -m venv "$RUNNER_TEMP/smoke"
+          . "$RUNNER_TEMP/smoke/bin/activate"
+          python -m pip install --no-index dist/*.whl
+          cd "$RUNNER_TEMP"
+          rolloutbench demo --fixed --out evidence
+          cat evidence/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: runner.os == 'Linux'
+        with:
+          name: shipping-demo
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/evidence/report.html
+            ${{ runner.temp }}/evidence/results.json
+            ${{ runner.temp }}/evidence/summary.md
+            ${{ runner.temp }}/evidence/junit.xml

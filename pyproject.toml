@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rolloutbench"
+version = "0.1.0"
+description = "Compare how two agent versions recover when a tool times out before or after a write."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = []
+keywords = ["agent", "testing", "reliability", "fault-injection", "idempotency"]
+
+[project.urls]
+Source = "https://github.com/poshithNandyala/RolloutBench"
+Issues = "https://github.com/poshithNandyala/RolloutBench/issues"
+Documentation = "https://github.com/poshithNandyala/RolloutBench/blob/main/docs/guide.md"
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.9", "coverage>=7", "build>=1.2", "mypy>=1.15"]
+
+[project.scripts]
+rolloutbench = "rolloutbench.cli:main"
+
+[tool.setuptools]
+packages = ["rolloutbench", "rolloutbench.assets"]
+
+[tool.setuptools.package-data]
+rolloutbench = ["py.typed"]
+"rolloutbench.assets" = ["*.js", "*.css"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "B", "I", "UP"]
+
+[tool.mypy]
+python_version = "3.11"
+check_untyped_defs = true
+warn_unused_ignores = true

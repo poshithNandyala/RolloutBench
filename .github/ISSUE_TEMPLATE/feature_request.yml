@@ -1,0 +1,22 @@
+name: Feature request
+description: Describe a real workflow or failure that is hard to test today.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to verify?
+      description: Explain the workflow and where the current tools fall short. Use fictional examples without private data.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: What would success look like?
+      description: Give a small example of the expected result, such as a case that should pass or a fault the report should flag.
+    validations:
+      required: true
+  - type: textarea
+    id: workaround
+    attributes:
+      label: Current workaround
+      description: If you have tried a workaround, what makes it difficult to maintain?
