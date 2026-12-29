@@ -91,6 +91,40 @@ Limits include equality. Latency uses a monotonic clock and includes adapter wor
 
 Cost uses explicit `cost_usd` or [configured token rates](targets.md). The CLI never guesses prices. A token total, cost total or latency metric is unknown if any trial lacks the corresponding observation. A positive value over a zero baseline has no defined percentage increase. A zero-to-zero change is zero. These checks run after evaluation and cannot stop a provider from billing calls already made.
 
+## Protect critical workflows
+
+An acceptable average can hide regressions in a small group. Give sensitive cases a shared tag such as `permissions` in the dataset. Add the following table to the starter project after `[gates]`.
+
+```toml
+[gates.slices.permissions]
+min_cases = 2
+min_pass_rate = 1.0
+min_consistency = 1.0
+max_regressions = 0
+max_new_check_failures = 0
+```
+
+Global and tag-specific checks must all pass. A missing tag blocks the release. Tags can overlap. Both levels support `min_score`, `min_pass_rate`, `max_p95_ms`, `max_regressions` and these additional checks.
+
+- `min_cases` counts distinct cases. Repeating one case cannot satisfy a larger coverage minimum.
+- `min_consistency` is the fraction of distinct cases that pass every repetition.
+- `max_new_check_failures` counts individual named checks that changed from passing to failing. It can detect a new error even when the same case already failed a different check.
+
+### Freeze the evaluation used by CI
+
+Create the lock once on the reviewed project. Keep it in a trusted location with independent review. Do not generate a replacement from the candidate branch in the same job that verifies it.
+
+```sh
+rolloutbench lock evaluation/bench.toml
+rolloutbench run evaluation/fixed.toml --lock evaluation/bench.lock.json --no-html
+```
+
+The first command writes a new JSON lock and refuses to overwrite one. The second checks project name, full dataset and grader fingerprint, distinct case count, repeat count, configured thresholds, baseline identity and candidate adapter type. It allows changes to the candidate code, model or prompt. Filtered runs and saved baselines are rejected in locked mode. A mismatch exits with code 2 before target calls. In Python, use `evaluate("evaluation/fixed.toml", lock="evaluation/bench.lock.json")`.
+
+The lock checks reproducibility. It cannot authenticate a file, prevent untrusted project code from executing, or pin a remote server's behavior. Target revisions cover configuration and files referenced by `path` or `prompt_file`. Keep imported dependencies, command executables, provider versions, test infrastructure and the CI workflow under separate review.
+
+Use `--no-html` for larger CI jobs that need only JSON, Markdown and JUnit. It skips both HTML outputs. Generate a dashboard later with `rolloutbench dashboard --limit 1`. The engine keeps evaluated rows in memory. Parallel jobs submit bounded batches. Size the runner for the dataset and response sizes, especially when saving values.
+
 ## Compare against history
 
 ```sh
@@ -118,7 +152,7 @@ In a job with your repository checked out and Python 3.11+ installed, point the 
 
 ```yaml
 - name: Install RolloutBench
-  run: python -m pip install https://github.com/poshithNandyala/RolloutBench/releases/download/v0.2.0/rolloutbench-0.2.0-py3-none-any.whl
+  run: python -m pip install https://github.com/poshithNandyala/RolloutBench/releases/download/v0.3.0/rolloutbench-0.3.0-py3-none-any.whl
 - name: Compare releases
   run: rolloutbench run evaluation/bench.toml --out evidence
 - name: Summarize results on Linux

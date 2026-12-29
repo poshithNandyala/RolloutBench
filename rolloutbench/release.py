@@ -12,7 +12,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from itertools import product
+from itertools import islice, product
 from pathlib import Path
 from typing import Any
 
@@ -42,26 +42,40 @@ class ReleaseReport:
         return bool(self.summary["ok"])
 
     def assert_passed(self) -> None:
-        failed = [g["name"] for g in self.summary["gates"] if not g["passed"]]
+        failed = [gate_label(g) for g in self.summary["gates"] if not g["passed"]]
         if failed:
             raise AssertionError("Blocked release: " + ", ".join(failed))
 
+    def _export(self, include_values: bool) -> State:
+        if include_values:
+            return self.data
+
+        def redact(row: State) -> State:
+            public = {k: v for k, v in row.items() if k not in ("input", "expected")}
+            for side in ("baseline", "candidate"):
+                public[side] = {k: v for k, v in row[side].items() if k != "output"}
+            return public
+
+        return {**self.data, "rows": [redact(row) for row in self.data["rows"]]}
+
     def to_dict(self, *, include_values: bool = False) -> State:
-        result = clone(self.data)
-        if not include_values:
-            for row in result["rows"]:
-                row.pop("input", None)
-                row.pop("expected", None)
-                row["baseline"].pop("output", None)
-                row["candidate"].pop("output", None)
-        return result
+        return clone(self._export(include_values))
 
     def write(
-        self, directory: Path | str = ".runs/releases", *, include_values: bool = False
+        self,
+        directory: Path | str = ".runs/releases",
+        *,
+        include_values: bool = False,
+        html: bool = True,
     ) -> Path:
         from .journal import save
 
-        return save(Path(directory), self.to_dict(include_values=include_values))
+        return save(Path(directory), self._export(include_values), html=html)
+
+
+def gate_label(gate: State) -> str:
+    name = str(gate["name"])
+    return f"{gate['tag']} / {name}" if "tag" in gate else name
 
 
 def _required(value: Any, label: str) -> str:
@@ -381,10 +395,12 @@ def compare_saved(previous: State, current: State) -> ReleaseReport:
 
 
 def execute(plan: Plan) -> ReleaseReport:
-    pairs = list(product(plan.cases, range(1, plan.repeat + 1)))
+    pairs = product(plan.cases, range(1, plan.repeat + 1))
     saved = {}
     if plan.saved is not None:
-        saved = _saved_rows(plan.saved, [(c["id"], i) for c, i in pairs])
+        saved = _saved_rows(
+            plan.saved, [(c["id"], i) for c in plan.cases for i in range(1, plan.repeat + 1)]
+        )
         base_info = plan.saved["candidate"]
     else:
         assert plan.baseline is not None
@@ -420,7 +436,11 @@ def execute(plan: Plan) -> ReleaseReport:
         rows = list(map(pair, enumerate(pairs)))
     else:
         with ThreadPoolExecutor(max_workers=plan.jobs) as pool:
-            rows = list(pool.map(pair, enumerate(pairs)))
+            # Avoid submitting an unbounded future for every input on older Python versions.
+            pending = enumerate(pairs)
+            rows = []
+            while batch := list(islice(pending, 4 * plan.jobs)):
+                rows.extend(pool.map(pair, batch))
     return _report(
         {
             "project": plan.project,
@@ -446,8 +466,12 @@ def evaluate(
     only: str | None = None,
     tag: str | None = None,
     baseline_run: State | None = None,
+    lock: Path | str | None = None,
 ) -> ReleaseReport:
     """Run the same cases against two targets specified by a trusted TOML project."""
-    return execute(
-        prepare(path, repeat=repeat, jobs=jobs, only=only, tag=tag, baseline_run=baseline_run)
-    )
+    plan = prepare(path, repeat=repeat, jobs=jobs, only=only, tag=tag, baseline_run=baseline_run)
+    if lock is not None:
+        from .approval import check_lock
+
+        check_lock(plan, Path(lock))
+    return execute(plan)

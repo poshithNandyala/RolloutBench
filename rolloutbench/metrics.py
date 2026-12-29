@@ -12,15 +12,28 @@ from .model import State, SuiteError
 # A release is green only when the candidate passes its configured checks and
 # neither version errored. Tolerances may be relaxed explicitly in the project.
 DEFAULT_GATES: State = {"max_regressions": 0, "min_pass_rate": 1.0}
-RATES = {"min_pass_rate", "min_score", "max_score_drop", "max_pass_rate_drop"}
-LIMITS = RATES | {
+RATES = {"min_consistency", "min_pass_rate", "min_score", "max_score_drop", "max_pass_rate_drop"}
+SLICE_LIMITS = {
+    "min_cases",
+    "min_score",
+    "min_pass_rate",
+    "min_consistency",
     "max_regressions",
+    "max_new_check_failures",
     "max_p95_ms",
-    "max_p95_increase_pct",
-    "max_cost_usd",
-    "max_cost_increase_pct",
-    "max_tokens",
 }
+LIMITS = (
+    RATES
+    | SLICE_LIMITS
+    | {
+        "max_regressions",
+        "max_p95_ms",
+        "max_p95_increase_pct",
+        "max_cost_usd",
+        "max_cost_increase_pct",
+        "max_tokens",
+    }
+)
 
 
 def number(value: Any) -> bool:
@@ -31,11 +44,26 @@ def validate_gates(config: Any) -> State:
     if not isinstance(config, dict):
         raise SuiteError("gates must be a TOML table")
     for key, value in config.items():
+        if key == "slices":
+            if not isinstance(value, dict) or not value:
+                raise SuiteError("gates.slices needs a nonempty table per tag")
+            for tag, limits in value.items():
+                if not isinstance(tag, str) or not tag.strip() or not tag.isprintable():
+                    raise SuiteError("Invalid tag in gates.slices")
+                if not isinstance(limits, dict) or not limits or set(limits) - SLICE_LIMITS:
+                    raise SuiteError(f"Invalid release thresholds for tag {tag}")
+                validate_gates(limits)
+            continue
         if key not in LIMITS:
             raise SuiteError(f"Unknown gate {key}")
         if not number(value) or (key in RATES and value > 1):
             raise SuiteError(f"Invalid threshold for {key}")
-        if key in {"max_regressions", "max_tokens"} and type(value) is not int:
+        if key == "min_cases" and value < 1:
+            raise SuiteError("min_cases must be positive")
+        if (
+            key in {"min_cases", "max_new_check_failures", "max_regressions", "max_tokens"}
+            and type(value) is not int
+        ):
             raise SuiteError(f"{key} requires an integer")
     return {**DEFAULT_GATES, **config}
 
@@ -81,6 +109,38 @@ def _increase(old: float | None, new: float | None) -> float | None:
     return change if math.isfinite(change) else None
 
 
+def _new_check_failures(rows: list[State]) -> int:
+    count = 0
+    for row in rows:
+        passed = {c["name"] for c in row["baseline"]["checks"] if c["passed"]}
+        count += sum(c["name"] in passed and not c["passed"] for c in row["candidate"]["checks"])
+    return count
+
+
+def _decide(name: str, limit: int | float, actual: int | float | None) -> State:
+    passed = actual is not None and (
+        (actual >= limit if name.startswith("min_") else actual <= limit)
+        or math.isclose(actual, limit, abs_tol=1e-14, rel_tol=1e-14)
+    )
+    return {"name": name, "limit": limit, "actual": actual, "passed": passed}
+
+
+def _quality_limits(rows: list[State], candidate: State, limits: State) -> State:
+    unique = {r["id"] for r in rows}
+    failed = {r["id"] for r in rows if not r["candidate"]["passed"]}
+    values = {
+        "min_cases": len(unique),
+        "min_consistency": len(unique - failed) / len(unique),
+        "min_score": candidate["score"],
+        "min_pass_rate": candidate["pass_rate"],
+        "max_regressions": sum(r["change"] == "regression" for r in rows),
+        "max_p95_ms": candidate["p95_ms"],
+    }
+    if "max_new_check_failures" in limits:
+        values["max_new_check_failures"] = _new_check_failures(rows)
+    return values
+
+
 def summarize(rows: list[State], thresholds: State) -> State:
     if not rows:
         raise SuiteError("No cases to evaluate")
@@ -88,26 +148,35 @@ def summarize(rows: list[State], thresholds: State) -> State:
     candidate = _metrics([r["candidate"] for r in rows])
     counts = Counter(row["change"] for row in rows)
     values = {
-        "max_regressions": counts["regression"],
-        "min_pass_rate": candidate["pass_rate"],
-        "min_score": candidate["score"],
+        **_quality_limits(rows, candidate, thresholds),
         "max_score_drop": baseline["score"] - candidate["score"],
         "max_pass_rate_drop": baseline["pass_rate"] - candidate["pass_rate"],
-        "max_p95_ms": candidate["p95_ms"],
         "max_p95_increase_pct": _increase(baseline["p95_ms"], candidate["p95_ms"]),
         "max_cost_usd": candidate["cost_usd"],
         "max_cost_increase_pct": _increase(baseline["cost_usd"], candidate["cost_usd"]),
         "max_tokens": candidate["tokens"],
         "max_errors": counts["error"],
     }
-    gates = []
-    for name, limit in {**thresholds, "max_errors": 0}.items():
-        actual = values[name]
-        passed = actual is not None and (
-            (actual >= limit if name.startswith("min_") else actual <= limit)
-            or math.isclose(actual, limit, abs_tol=1e-14, rel_tol=1e-14)
-        )
-        gates.append({"name": name, "limit": limit, "actual": actual, "passed": passed})
+    gates = [
+        _decide(k, v, values[k])
+        for k, v in {**thresholds, "max_errors": 0}.items()
+        if k != "slices"
+    ]
+    slices = thresholds.get("slices", {})
+    if slices:
+        groups: dict[str, list[State]] = {tag: [] for tag in slices}
+        for row in rows:
+            for tag in set(row["tags"]) & groups.keys():
+                groups[tag].append(row)
+        for tag, group in groups.items():
+            limits = slices[tag]
+            local = (
+                _quality_limits(group, _metrics([r["candidate"] for r in group]), limits)
+                if group
+                else {}
+            )
+            for name, limit in limits.items():
+                gates.append({**_decide(name, limit, local.get(name)), "tag": tag})
     unique = {row["id"] for row in rows}
     failed = {row["id"] for row in rows if not row["candidate"]["passed"]}
     return {

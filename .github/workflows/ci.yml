@@ -55,6 +55,9 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           python -m rolloutbench new sample
+          python -m rolloutbench lock sample/bench.toml
+          python -m rolloutbench run sample/fixed.toml --lock sample/bench.lock.json --out ci-evidence --no-html
+          python scripts/scale_check.py --cases 10000
           python -m rolloutbench run sample/bench.toml --include-values || test "$?" = 1
           python -m rolloutbench run sample/fixed.toml --include-values
           node web/dashboard-check.cjs

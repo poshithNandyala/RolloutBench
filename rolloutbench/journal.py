@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import sys
+import tempfile
 from html import escape
 from importlib.resources import files
 from pathlib import Path
@@ -13,7 +15,7 @@ from xml.etree import ElementTree as ET
 from .artifacts import _save, _xml_text
 from .dataset import _parse
 from .model import State, SuiteError
-from .release import RUN_ID, validate_saved
+from .release import RUN_ID, gate_label, validate_saved
 
 
 def read_run(path: Path) -> State:
@@ -127,7 +129,7 @@ def _markdown(data: State) -> str:
         actual = g["actual"]
         result = "missing data" if actual is None else f"{actual:.8g}"
         lines.append(
-            f"- {'Pass' if g['passed'] else 'Block'} · {g['name']} · {result} (limit {g['limit']})"
+            f"- {'Pass' if g['passed'] else 'Block'} · {escape(gate_label(g))} · {result} (limit {g['limit']})"
         )
     if data["scope"]:
         lines.extend(["", "Filtered run only · " + code(data["scope"])])
@@ -144,7 +146,7 @@ def _junit(data: State) -> str:
     )
     for gate in gates:
         test = ET.SubElement(
-            root, "testcase", classname=_xml_text(data["project"]), name=gate["name"]
+            root, "testcase", classname=_xml_text(data["project"]), name=_xml_text(gate_label(gate))
         )
         if not gate["passed"]:
             failure = ET.SubElement(
@@ -154,27 +156,34 @@ def _junit(data: State) -> str:
                 "\n".join(
                     f"{r['id']} [{r['trial']}] {r['change']}"
                     for r in data["rows"]
-                    if r["change"] == "error" or not r["candidate"]["passed"]
+                    if ("tag" not in gate or gate["tag"] in r["tags"])
+                    and (r["change"] == "error" or not r["candidate"]["passed"])
                 )
             )
     return ET.tostring(root, encoding="unicode") + "\n"
 
 
-def save(directory: Path, data: State) -> Path:
+def save(directory: Path, data: State, *, html: bool = True) -> Path:
     run_dir = directory / data["id"]
     if not RUN_ID.fullmatch(data["id"]):
         raise SuiteError("Invalid run id")
-    artifacts = {
-        "report.html": _dashboard([data]),
-        "summary.md": _markdown(data),
-        "junit.xml": _junit(data),
-        "results.json": json.dumps(data, indent=2, allow_nan=False) + "\n",
-    }
     # Publish results.json last. Only complete runs enter the history.
     run_dir.mkdir(parents=True, exist_ok=False)
-    for key, source in artifacts.items():
-        _save(run_dir / key, source)
-    return run_dir / "report.html"
+    if html:
+        _save(run_dir / "report.html", _dashboard([data]))
+    _save(run_dir / "summary.md", _markdown(data))
+    _save(run_dir / "junit.xml", _junit(data))
+    # Stream the record instead of constructing multiple copies of a large JSON document.
+    with tempfile.NamedTemporaryFile(dir=run_dir, mode="w", encoding="utf-8", delete=False) as temp:
+        try:
+            json.dump(data, temp, separators=(",", ":"), allow_nan=False)
+            temp.write("\n")
+            temp.close()
+            os.replace(temp.name, run_dir / "results.json")
+        finally:
+            temp.close()
+            Path(temp.name).unlink(missing_ok=True)
+    return run_dir / ("report.html" if html else "results.json")
 
 
 def dashboard(directory: Path, *, limit: int = 30, project: str | None = None) -> Path:

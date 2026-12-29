@@ -15,7 +15,7 @@ Run both releases on the same inputs. RolloutBench shows exactly which cases got
 Use Python 3.11 or newer in a virtual environment. The offline starter needs no API key, model download or external service.
 
 ```sh
-python -m pip install https://github.com/poshithNandyala/RolloutBench/releases/download/v0.2.0/rolloutbench-0.2.0-py3-none-any.whl
+python -m pip install https://github.com/poshithNandyala/RolloutBench/releases/download/v0.3.0/rolloutbench-0.3.0-py3-none-any.whl
 rolloutbench new evaluation
 rolloutbench run evaluation/bench.toml --include-values --open
 ```
@@ -26,7 +26,7 @@ rolloutbench run evaluation/bench.toml --include-values --open
 rolloutbench run evaluation/fixed.toml --include-values --open
 ```
 
-All 12 cases now pass. Use **Run history** and **Compare against** to compare any compatible saved candidates. The dashboard runs offline. Open `.runs/releases/dashboard.html` or download the [sample comparison](https://github.com/poshithNandyala/RolloutBench/releases/download/v0.2.0/release-dashboard.html).
+All 12 cases now pass. Use **Run history** and **Compare against** to compare any compatible saved candidates. The dashboard runs offline. Open `.runs/releases/dashboard.html` or download the [sample comparison](https://github.com/poshithNandyala/RolloutBench/releases/download/v0.3.0/release-dashboard.html).
 
 ![RolloutBench dashboard with the three support regressions, a scored rubric and side-by-side answers](docs/dashboard.png)
 
@@ -52,6 +52,19 @@ rolloutbench run examples/releases/ollama.toml --include-values --open
 ```
 
 See the [example walkthrough](docs/release-examples.md) for setup, expected results and limitations. To avoid making a second set of model calls, use `rolloutbench history` and `rolloutbench diff OLD_ID NEW_ID`.
+
+## Protect the release decision
+
+Pin the reviewed dataset, rubric, baseline and thresholds once. Keep the lock under independent review and pass it to CI on every candidate change.
+
+```sh
+rolloutbench lock evaluation/bench.toml
+rolloutbench run evaluation/fixed.toml --lock evaluation/bench.lock.json --no-html
+```
+
+A locked run rejects a partial selection or a changed policy before calling a target. [Set separate rules for critical workflows](docs/releases.md#protect-critical-workflows), such as permissions or billing, so a good average cannot hide a failure there.
+
+To reproduce a large offline check, run `python scripts/scale_check.py --cases 100000` from a checkout. It verifies that a single injected error in the last row blocks the release. This measures synthetic replay and scoring. A production launch also needs application-specific load tests, monitoring, staged deployment and a rollback plan.
 
 ## Test the effects of tool calls
 

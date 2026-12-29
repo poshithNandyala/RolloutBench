@@ -111,7 +111,23 @@
             max_p95_increase_pct: inc(a.p95_ms, b.p95_ms),
         };
         const gates = current.summary.gates.map((g) => {
-            if (!Object.hasOwn(changed, g.name))
+            if (g.name === "max_new_check_failures" ||
+                (g.tag && g.name === "max_regressions")) {
+                const group = g.tag
+                    ? rows.filter((r) => r.tags.includes(g.tag))
+                    : rows;
+                const actual = !group.length
+                    ? null
+                    : g.name === "max_regressions"
+                        ? group.filter((r) => r.change === "regression").length
+                        : group.reduce((total, r) => {
+                            const good = new Set(r.baseline.checks.filter((c) => c.passed).map((c) => c.name));
+                            return (total +
+                                r.candidate.checks.filter((c) => !c.passed && good.has(c.name)).length);
+                        }, 0);
+                return { ...g, actual, passed: actual !== null && actual <= g.limit };
+            }
+            if (g.tag || !Object.hasOwn(changed, g.name))
                 return g;
             const actual = changed[g.name] ?? null;
             return {
@@ -251,6 +267,7 @@
         if (key.endsWith("_pct"))
             return Number(n.toFixed(2)) + "%";
         if ([
+            "min_consistency",
             "min_score",
             "max_score_drop",
             "min_pass_rate",
@@ -272,7 +289,7 @@
                 .replace(/_pct$/, "")
                 .replace(/_usd$/, "")
                 .replace(/_ms$/, " latency"));
-            row.append(mark(gate.passed), span("", name), span("rate", gateText(gate.name, gate.actual)), span("sub", (min ? "≥ " : "≤ ") + gateText(gate.name, gate.limit)));
+            row.append(mark(gate.passed), span("", gate.tag ? gate.tag + " / " + name : name), span("rate", gateText(gate.name, gate.actual)), span("sub", (min ? "≥ " : "≤ ") + gateText(gate.name, gate.limit)));
             rules.append(row);
         }
         const meta = div();

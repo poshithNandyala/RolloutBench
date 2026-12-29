@@ -8,20 +8,31 @@ import webbrowser
 from importlib.resources import files
 from pathlib import Path
 
+from .approval import check_lock, create_lock
 from .journal import dashboard, history, resolve
 from .model import State, SuiteError
-from .release import ReleaseReport, compare_saved, execute, prepare
+from .release import ReleaseReport, compare_saved, execute, gate_label, prepare
 
-COMMANDS = {"new", "run", "history", "dashboard", "diff"}
+COMMANDS = {"lock", "new", "run", "history", "dashboard", "diff"}
 
 
 def register(commands: argparse._SubParsersAction) -> None:
     new = commands.add_parser("new", help="Create a release project with a 12-case starter dataset")
     new.add_argument("path", type=Path, nargs="?", default=Path("evaluation"))
+    lock = commands.add_parser(
+        "lock", help="Save reviewed dataset, baseline, repeat count and release policy"
+    )
+    lock.add_argument("path", type=Path, nargs="?", default=Path("bench.toml"))
+    lock.add_argument("--out", type=Path, help="New lock file, defaults to PROJECT.lock.json")
     run = commands.add_parser(
         "run", help="Evaluate a trusted TOML project and enforce its release gates"
     )
     run.add_argument("path", type=Path, nargs="?", default=Path("bench.toml"))
+    run.add_argument(
+        "--lock",
+        type=Path,
+        help="Reject a partial or changed evaluation before calling either target",
+    )
     run.add_argument("--only", metavar="ID", help="Only this dataset row")
     run.add_argument("--tag", help="Only cases carrying this tag")
     run.add_argument("--repeat", type=int, help="Trials per case")
@@ -56,6 +67,11 @@ def register(commands: argparse._SubParsersAction) -> None:
     for cmd in (run, diff, view):
         cmd.add_argument("--open", action="store_true", help="Open the dashboard in a browser")
     for cmd in (run, diff):
+        cmd.add_argument(
+            "--no-html",
+            action="store_true",
+            help="Write JSON, Markdown and JUnit only. Skip the combined dashboard in CI.",
+        )
         cmd.add_argument(
             "--include-values",
             action="store_true",
@@ -103,7 +119,7 @@ def _print_summary(report: ReleaseReport) -> None:
     for gate in report.summary["gates"]:
         if not gate["passed"]:
             seen = gate["actual"] if gate["actual"] is not None else "missing data"
-            print(f"  BLOCK {gate['name']}: {seen} (limit {gate['limit']})")
+            print(f"  BLOCK {gate_label(gate)}: {seen} (limit {gate['limit']})")
     for row in [
         r for r in report.data["rows"] if r["change"] in ("regression", "error", "persistent")
     ][:10]:
@@ -117,6 +133,11 @@ def _print_summary(report: ReleaseReport) -> None:
 
 
 def main(args: argparse.Namespace) -> int:
+    if args.command == "lock":
+        file = args.out or args.path.with_suffix(".lock.json")
+        create_lock(prepare(args.path), file)
+        print(f"Created {file}. Review and keep this lock with your CI policy.")
+        return 0
     if args.command == "new":
         _demo(args.path)
         return 0
@@ -128,6 +149,8 @@ def main(args: argparse.Namespace) -> int:
             print(f"No matching runs under {args.out}")
         return 0
     status = 0
+    if args.open and getattr(args, "no_html", False):
+        raise SuiteError("Use either --open or --no-html")
     if args.command == "dashboard":
         html = dashboard(args.out, limit=args.limit, project=args.project)
     else:
@@ -145,6 +168,9 @@ def main(args: argparse.Namespace) -> int:
                 jobs=args.jobs,
                 baseline_run=saved,
             )
+            if args.lock:
+                check_lock(plan, args.lock)
+                print("Release lock verified.")
             print(
                 f"{plan.project} | {len(plan.cases)} cases x {plan.repeat} | "
                 f"{plan.baseline.info['type'] if plan.baseline else 'saved'} vs "
@@ -155,11 +181,13 @@ def main(args: argparse.Namespace) -> int:
                 print(f"Validated. Dataset {plan.dataset_hash[:12]}. No target calls.")
                 return 0
             report = execute(plan)
-        path = report.write(args.out, include_values=args.include_values)
+        path = report.write(args.out, include_values=args.include_values, html=not args.no_html)
         _print_summary(report)
         print(f"Report: {path}")
-        html = dashboard(args.out)
         status = 0 if report.ok else 1
+        if args.no_html:
+            return status
+        html = dashboard(args.out)
     print(f"Dashboard: {html}")
     if args.open:
         webbrowser.open(html.resolve().as_uri())
