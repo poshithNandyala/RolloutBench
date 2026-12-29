@@ -77,7 +77,7 @@ cd RolloutBench
 python -m rolloutbench demo
 ```
 
-**The demo deliberately exits with code 1.** Open [the generated report](#read-the-report) at `.runs/demo/report.html`. Select **Issues** to inspect the three regressions. Open **Trace** and compare the keys on calls 1 and 2.
+**The demo deliberately exits with code 1.** Open [the generated report](#read-the-tool-trace) at `.runs/demo/report.html`. Select **Issues** to inspect the three regressions. Open **Trace** and compare the keys on calls 1 and 2.
 
 ```sh
 python -m rolloutbench demo --fixed
