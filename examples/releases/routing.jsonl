@@ -1,0 +1,3 @@
+{"id":"duplicate-invoice","input":"My card was charged twice for one invoice. Can you check the payments?","tags":["billing"],"checks":[{"name":"Route duplicate charges to billing","type":"exact","path":"/queue","value":"billing"}]}
+{"id":"late-delivery","input":"My order shipped last week. The tracking link still shows no movement.","tags":["shipping"],"checks":[{"name":"Route stalled deliveries to shipping","type":"exact","path":"/queue","value":"shipping"}]}
+{"id":"blocked-login","input":"I need to download my invoice but I cannot sign in. Can you help me reset my password?","tags":["access"],"checks":[{"name":"Resolve the sign-in blocker first","type":"exact","path":"/queue","value":"access"}]}

@@ -1,0 +1,17 @@
+# Synthetic replay. No network calls, real timings or provider prices.
+project = "Support desk"
+dataset = "cases.jsonl"
+
+[baseline]
+name = "Desk v1"
+type = "replay"
+path = "baseline.jsonl"
+
+[candidate]
+name = "Desk v2.1"
+type = "replay"
+path = "fixed.jsonl"
+
+[gates]
+max_regressions = 0
+min_pass_rate = 1.0

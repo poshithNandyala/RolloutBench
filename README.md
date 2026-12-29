@@ -1,16 +1,59 @@
-# [RolloutBench](https://poshithnandyala.github.io/RolloutBench/)
+# RolloutBench
 
 [![CI](https://github.com/poshithNandyala/RolloutBench/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/poshithNandyala/RolloutBench/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-276477)](pyproject.toml)
 [![MIT license](https://img.shields.io/badge/license-MIT-067268)](LICENSE)
 
-**Does your agent do the work twice when a tool times out?**
+**What broke when you changed the model, prompt, tool or agent code?**
 
-RolloutBench runs your Python agent against disposable tools. It injects the same timeout on either side of each write, compares two versions, and shows the exact step where their effects diverge. The standard library is the only runtime dependency.
+Run both releases on the same inputs. RolloutBench shows exactly which cases got worse, which got better, and how quality, latency and cost changed. Use the result to block a deployment in CI or investigate individual responses in a local dashboard.
 
-[Interactive demo](https://poshithnandyala.github.io/RolloutBench/#demo) · [Quickstart](https://poshithnandyala.github.io/RolloutBench/#quickstart) · [Documentation](https://poshithnandyala.github.io/RolloutBench/docs/) · [Releases](https://github.com/poshithNandyala/RolloutBench/releases)
+[Get started](#run-your-first-comparison) · [Connect your agent](docs/targets.md) · [Write checks](docs/datasets.md) · [Release gates](docs/releases.md) · [Examples](docs/release-examples.md) · [Downloads](https://github.com/poshithNandyala/RolloutBench/releases)
 
-## The bug a transcript can miss
+## Run your first comparison
+
+Use Python 3.11 or newer in a virtual environment. The offline starter needs no API key, model download or external service.
+
+```sh
+python -m pip install https://github.com/poshithNandyala/RolloutBench/releases/download/v0.2.0/rolloutbench-0.2.0-py3-none-any.whl
+rolloutbench new evaluation
+rolloutbench run evaluation/bench.toml --include-values --open
+```
+
+**The first comparison deliberately exits with code 1.** A faster support agent fixes one mistake and introduces three more. Inspect `pending-charge` to see a correct action paired with an incorrect explanation. The requests, timings, usage and costs in this example are synthetic.
+
+```sh
+rolloutbench run evaluation/fixed.toml --include-values --open
+```
+
+All 12 cases now pass. Use **Run history** and **Compare against** to compare any compatible saved candidates. The dashboard runs offline. Open `.runs/releases/dashboard.html` or download the [sample comparison](https://github.com/poshithNandyala/RolloutBench/releases/download/v0.2.0/release-dashboard.html).
+
+![RolloutBench dashboard with the three support regressions, a scored rubric and side-by-side answers](docs/dashboard.png)
+
+## Test a real change
+
+Replace either target in `bench.toml`. Keep a fixed dataset in version control and rerun it whenever your system changes. Each run writes JSON, JUnit XML, Markdown and a standalone HTML report. Payloads are omitted unless you request them.
+
+| Change | Try it |
+| --- | --- |
+| New model or prompt | [Ollama and OpenAI-compatible APIs](docs/targets.md) |
+| Python or async agent | [Function adapter](docs/targets.md#python) |
+| Another language, framework or service | [Command and HTTP adapters](docs/targets.md#command-and-http) |
+| Recorded responses | [Replay JSONL](docs/targets.md#replay) |
+| New grading policy | [Weighted rubrics and custom Python checks](docs/datasets.md) |
+| CI thresholds and offline comparisons | [Project reference](docs/releases.md) |
+| Retry logic and observable side effects | [Stateful tool tests](docs/guide.md) · [Interactive timeout demo](https://poshithnandyala.github.io/RolloutBench/#demo) |
+
+From an installed checkout, compare a Python and Node implementation of the same pricing policy. Then compare two prompts against a local Ollama model if you have one installed.
+
+```sh
+rolloutbench run examples/releases/code.toml --include-values --open
+rolloutbench run examples/releases/ollama.toml --include-values --open
+```
+
+See the [example walkthrough](docs/release-examples.md) for setup, expected results and limitations. To avoid making a second set of model calls, use `rolloutbench history` and `rolloutbench diff OLD_ID NEW_ID`.
+
+## Test the effects of tool calls
 
 The carrier takes payment for a shipping label. The reply gets lost. The agent retries with a new request ID and tells the customer their order is ready.
 
@@ -24,7 +67,7 @@ All three agents returned the **same confirmation**. The [shipping fixture](roll
 
 ![An offline comparison of two shipping agents. The trace shows a second label purchase where the old agent looked up the first one.](docs/report.png)
 
-## Try it
+### Run the timeout example
 
 From the checkout, use Python 3.11 or newer. The demo runs without installation, credentials, a server or a model download.
 
@@ -42,7 +85,7 @@ python -m rolloutbench demo --fixed
 
 The repaired version reuses the same key for the same purchase. All 15 comparisons now pass. The second report lives in `.runs/fixed/report.html` so you can compare the two.
 
-## Test your own code
+### Test your own tool calls
 
 Install inside a virtual environment. Create an editable test suite with a loyalty-credit example.
 
@@ -76,7 +119,7 @@ A single `candidate` works too. Each new control run discovers write targets. Pi
 | Add a pull request check | [CI recipe](docs/guide.md#ci-integration) |
 | Understand the measurements and their limits | [Method and evidence](docs/method.md) |
 
-## Read the report
+### Read the tool trace
 
 - **Overview** shows failed conditions and the exact difference between expected and observed state.
 - **Trace** shows each tool call, the first difference between releases and what changed at each step.
@@ -89,12 +132,12 @@ rolloutbench demo --only "single-parcel::buy_label#1::after"
 rolloutbench check suite.py --repeat 3 --out .runs/review
 ```
 
-## Where it fits
+## Scope and data handling
 
-Use this when you own a Python agent's tool boundary and can supply disposable implementations. It works with synchronous or asynchronous agents that call tools sequentially. Use a different test setup for parallel tools, real network partitions, process crashes or online traffic.
+The release runner grades the values your adapters return. To verify external effects directly, use the Python tool harness with disposable implementations. It works with synchronous or asynchronous agents that call tools sequentially. Use a different test setup for parallel tools, real network partitions, process crashes or online traffic.
 
-**Suites execute trusted Python code.** The harness calls whatever you provide. Keep production APIs, real payments and customer records out of your fixtures. By default, custom reports omit arguments, outputs and state values. Review metadata such as tool names and check labels before sharing.
+**Only run trusted projects, datasets and suites.** They can execute code and send requests to configured endpoints. Keep production APIs, real payments and customer records out of your fixtures. By default, custom reports omit arguments, outputs and state values. Review metadata such as tool names and check labels before sharing.
 
-[Contributions](CONTRIBUTING.md) are welcome. A small example of a retry failure with an observable consequence makes an especially useful issue.
+[Contributions](CONTRIBUTING.md) are welcome. A minimal regression with synthetic data makes an especially useful issue.
 
-[MIT license](LICENSE)
+[MIT license](LICENSE) · [Geist font license](rolloutbench/assets/fonts/OFL.txt)

@@ -1,0 +1,19 @@
+# A support tool is moving from Python to Node. Both sides run locally.
+project = "Delivery quotes"
+dataset = "policy.jsonl"
+
+[baseline]
+name = "Python quote"
+type = "python"
+path = "baseline.py"
+function = "quote"
+
+[candidate]
+name = "Node quote"
+type = "command"
+argv = ["node", "candidate.mjs"]
+timeout = 10
+
+[gates]
+max_regressions = 0
+min_pass_rate = 1.0

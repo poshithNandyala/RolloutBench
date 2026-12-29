@@ -9,7 +9,7 @@ from importlib.resources import files
 from pathlib import Path
 from typing import Any
 
-from . import __version__, demo
+from . import __version__, demo, release_cli
 from .model import Agent, Case, SuiteError
 from .report import Report, passed, reasons
 from .runner import compare
@@ -17,10 +17,12 @@ from .runner import compare
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="rolloutbench", description="Test how agents recover from ambiguous tool timeouts."
+        prog="rolloutbench",
+        description="Compare AI releases and test agent recovery before shipping.",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
+    release_cli.register(commands)
     init = commands.add_parser(
         "init", help="Create a small editable suite without overwriting a file"
     )
@@ -90,6 +92,8 @@ def _show(report: Report, path: Path) -> None:
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
+        if args.command in release_cli.COMMANDS:
+            return release_cli.dispatch(args)
         if args.command == "init":
             if args.path.suffix != ".py":
                 raise SuiteError("Use a .py file for the suite")

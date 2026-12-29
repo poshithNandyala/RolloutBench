@@ -1,8 +1,20 @@
-"""Test agent recovery on both sides of an ambiguous write."""
+"""Compare AI releases and test agent recovery when tools time out."""
 
 from .model import Agent, Case, SuiteError, World
+from .release import ReleaseReport, compare_saved, evaluate
 from .report import Report
 from .runner import acompare, compare
 
-__all__ = ["Agent", "Case", "Report", "SuiteError", "World", "acompare", "compare"]
-__version__ = "0.1.0"
+__all__ = [
+    "Agent",
+    "Case",
+    "Report",
+    "SuiteError",
+    "World",
+    "acompare",
+    "compare",
+    "ReleaseReport",
+    "evaluate",
+    "compare_saved",
+]
+__version__ = "0.2.0"

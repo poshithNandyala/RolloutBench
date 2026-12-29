@@ -1,0 +1,33 @@
+# A local model, two prompts and three synthetic support tickets.
+# Each target runs once per ticket. The defaults make six local chat requests.
+project = "Ticket routing"
+dataset = "routing.jsonl"
+
+[baseline]
+name = "Short prompt"
+type = "ollama"
+model = "llama3:latest"
+prompt = 'Route this support ticket to billing, shipping or access. Return one JSON object with only the lowercase key "queue" and a lowercase queue name.'
+temperature = 0
+num_gpu = 0
+num_ctx = 1024
+num_predict = 48
+seed = 7
+parse_json = true
+
+[candidate]
+name = "Policy prompt"
+type = "ollama"
+model = "llama3:latest"
+prompt = """
+Route the request by the immediate blocker. Use access for sign-in or password problems, even if the user mentions a payment. Use shipping for delivery or tracking. Use billing for invoices, charges or refunds. Return only {"queue":"billing"}, {"queue":"shipping"} or {"queue":"access"}."""
+temperature = 0
+num_gpu = 0
+num_ctx = 1024
+num_predict = 48
+seed = 7
+parse_json = true
+
+[gates]
+max_regressions = 0
+min_pass_rate = 1.0

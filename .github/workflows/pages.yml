@@ -54,7 +54,8 @@ jobs:
 
   deploy:
     needs: build
-    if: github.ref == 'refs/heads/main'
+    # A package release can precede its website launch. Still build and verify the site.
+    if: github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[hold pages]')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

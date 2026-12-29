@@ -3,3 +3,4 @@
 *.jpg binary
 *.webp binary
 rolloutbench/assets/report.js linguist-generated=true
+rolloutbench/assets/dashboard.js linguist-generated=true

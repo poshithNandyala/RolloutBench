@@ -1,5 +1,6 @@
 include CONTRIBUTING.md
-recursive-include examples *.py
+recursive-include examples *.py *.toml *.jsonl *.mjs
 recursive-include docs *.md *.png
 recursive-include tests *.py
 include web/package.json web/package-lock.json web/tsconfig.json web/verify.cjs web/src/report.ts
+include web/src/dashboard.ts web/dashboard-check.cjs

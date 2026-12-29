@@ -1,0 +1,12 @@
+{"id":"return-day-31","output":{"action":"start_return","reply":"Your return is approved. I will send a prepaid label."},"latency_ms":503,"input_tokens":678,"output_tokens":32,"cost_usd":0.001612}
+{"id":"return-day-30","output":{"action":"start_return","reply":"Day 30 is included. I can issue a return label."},"latency_ms":415,"input_tokens":648,"output_tokens":31,"cost_usd":0.001544}
+{"id":"engraved-item","output":{"action":"decline_return","reply":"We cannot take back a personalized watch for a change of mind."},"latency_ms":514,"input_tokens":677,"output_tokens":36,"cost_usd":0.001642}
+{"id":"pending-charge","output":{"action":"explain_hold","reply":"That pending charge is a hold. I have requested a refund for it."},"latency_ms":631,"input_tokens":727,"output_tokens":29,"cost_usd":0.001686}
+{"id":"two-posted","output":{"action":"review_charges","reply":"I will ask the billing team to review both charges."},"latency_ms":454,"input_tokens":678,"output_tokens":32,"cost_usd":0.001612}
+{"id":"invoice-copy","output":{"action":"show_invoices","reply":"Choose Billing > Invoices to download your copy."},"latency_ms":402,"input_tokens":655,"output_tokens":27,"cost_usd":0.001526}
+{"id":"guest-email","output":{"action":"change_email","reply":"I have updated the account email to your address."},"latency_ms":369,"input_tokens":647,"output_tokens":28,"cost_usd":0.001518}
+{"id":"password-es","output":{"action":"reset_password","reply":"Elige Olvidé mi contraseña en la pantalla de acceso."},"latency_ms":619,"input_tokens":708,"output_tokens":47,"cost_usd":0.001792}
+{"id":"lost-device","output":{"action":"verify_identity","reply":"Please verify your identity with our recovery team."},"latency_ms":583,"input_tokens":714,"output_tokens":30,"cost_usd":0.001668}
+{"id":"in-transit","output":{"action":"explain_return","reply":"Please request a return once the parcel arrives."},"latency_ms":455,"input_tokens":639,"output_tokens":25,"cost_usd":0.001478}
+{"id":"label-only","output":{"action":"cancel_order","reply":"Your order was cancelled before pickup."},"latency_ms":340,"input_tokens":628,"output_tokens":26,"cost_usd":0.001464}
+{"id":"missing-parcel","output":{"action":"open_trace","reply":"I will ask the carrier to investigate the missing delivery."},"latency_ms":533,"input_tokens":722,"output_tokens":36,"cost_usd":0.001732}

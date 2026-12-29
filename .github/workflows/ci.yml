@@ -41,16 +41,24 @@ jobs:
         if: runner.os == 'Linux'
         working-directory: web
         run: |
-          git ls-files --error-unmatch ../rolloutbench/assets/report.js
+          git ls-files --error-unmatch ../rolloutbench/assets/report.js ../rolloutbench/assets/dashboard.js
           npm ci --ignore-scripts
           npm run build
-          git diff --exit-code -- ../rolloutbench/assets/report.js
+          git diff --exit-code -- ../rolloutbench/assets/report.js ../rolloutbench/assets/dashboard.js
       - name: Check the offline report in desktop and mobile viewports
         if: runner.os == 'Linux'
         run: |
           python -m rolloutbench demo || test "$?" = 1
           python -m rolloutbench demo --fixed
           node web/verify.cjs
+      - name: Compare releases, test a Python to Node migration and inspect the dashboard
+        if: runner.os == 'Linux'
+        run: |
+          python -m rolloutbench new sample
+          python -m rolloutbench run sample/bench.toml --include-values || test "$?" = 1
+          python -m rolloutbench run sample/fixed.toml --include-values
+          node web/dashboard-check.cjs
+          python -m rolloutbench run examples/releases/code.toml
       - name: Test the wheel in an empty environment outside the checkout
         if: runner.os == 'Linux'
         run: |
@@ -60,7 +68,10 @@ jobs:
           python -m pip install --no-index dist/*.whl
           cd "$RUNNER_TEMP"
           rolloutbench demo --fixed --out evidence
+          rolloutbench new starter
+          rolloutbench run starter/fixed.toml --out releases
           cat evidence/summary.md >> "$GITHUB_STEP_SUMMARY"
+          cat releases/*/summary.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: runner.os == 'Linux'
         with:

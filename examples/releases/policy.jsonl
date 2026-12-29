@@ -1,0 +1,6 @@
+{"id":"one-cent-below","input":{"method":"standard","subtotal_cents":4999,"discount_cents":0},"tags":["standard","boundary"],"expected":{"fee_cents":499}}
+{"id":"exact-threshold","input":{"method":"standard","subtotal_cents":5000,"discount_cents":0},"tags":["standard","boundary"],"expected":{"fee_cents":0}}
+{"id":"coupon-below","input":{"method":"standard","subtotal_cents":5200,"discount_cents":201},"tags":["standard","discount"],"expected":{"fee_cents":499}}
+{"id":"coupon-exact","input":{"method":"standard","subtotal_cents":5200,"discount_cents":200},"tags":["standard","discount"],"expected":{"fee_cents":0}}
+{"id":"express-upgrade","input":{"method":"express","subtotal_cents":9200,"discount_cents":1200},"tags":["express","override"],"expected":{"fee_cents":1299}}
+{"id":"store-pickup","input":{"method":"pickup","subtotal_cents":1500,"discount_cents":0},"tags":["pickup","override"],"expected":{"fee_cents":0}}

@@ -1,12 +1,13 @@
 {
   "name": "rolloutbench-inspector",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "check": "tsc -p tsconfig.json --noEmit",
     "test": "node verify.cjs",
-    "format": "prettier --write src/report.ts verify.cjs ../rolloutbench/assets/report.css"
+    "test:dashboard": "node dashboard-check.cjs",
+    "format": "prettier --write src/report.ts src/dashboard.ts verify.cjs dashboard-check.cjs ../rolloutbench/assets/report.css ../rolloutbench/assets/dashboard.css"
   },
   "devDependencies": {
     "playwright-core": "1.62.1",

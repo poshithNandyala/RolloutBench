@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rolloutbench"
-version = "0.1.0"
-description = "Compare how two agent versions recover when a tool times out before or after a write."
+version = "0.2.0"
+description = "Compare models, prompts and AI agents on shared datasets with quality, latency, cost and retry checks."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -17,7 +17,7 @@ keywords = ["agent", "testing", "reliability", "fault-injection", "idempotency"]
 Homepage = "https://poshithnandyala.github.io/RolloutBench/"
 Source = "https://github.com/poshithNandyala/RolloutBench"
 Issues = "https://github.com/poshithNandyala/RolloutBench/issues"
-Documentation = "https://poshithnandyala.github.io/RolloutBench/docs/"
+Documentation = "https://github.com/poshithNandyala/RolloutBench/blob/main/docs/releases.md"
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.9", "coverage>=7", "build>=1.2", "mypy>=1.15"]
@@ -26,11 +26,13 @@ dev = ["pytest>=8", "ruff>=0.9", "coverage>=7", "build>=1.2", "mypy>=1.15"]
 rolloutbench = "rolloutbench.cli:main"
 
 [tool.setuptools]
-packages = ["rolloutbench", "rolloutbench.assets"]
+packages = ["rolloutbench", "rolloutbench.assets", "rolloutbench.assets.fonts", "rolloutbench.assets.starter"]
 
 [tool.setuptools.package-data]
 rolloutbench = ["py.typed"]
 "rolloutbench.assets" = ["*.js", "*.css"]
+"rolloutbench.assets.fonts" = ["*.txt", "*.woff2"]
+"rolloutbench.assets.starter" = ["*.md", "*.toml", "*.jsonl"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

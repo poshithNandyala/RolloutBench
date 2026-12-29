@@ -1,6 +1,6 @@
 # Contributing to RolloutBench
 
-The easiest way to help is to turn a retry bug into a tiny, reproducible case.
+The easiest way to help is to turn an agent regression into a tiny, reproducible case.
 Describe what the agent should have changed, what actually changed, and how to
 tell the difference from the tool's state. Use invented data throughout.
 
@@ -14,6 +14,8 @@ Use Python 3.11 or newer. From the repository root, run
 ```sh
 python -m pip install -e ".[dev]"
 python -m pytest -q
+rolloutbench new .runs/sample
+rolloutbench run .runs/sample/fixed.toml
 rolloutbench demo --fixed --out .runs/fixed
 ```
 
@@ -33,8 +35,10 @@ but pays for two shipping labels.
 - Keep the change focused. If a flag, API or report field changes, update its
   example and explain any compatibility impact in the pull request.
 
-For the report UI, edit `web/src/report.ts` and
-`rolloutbench/assets/report.css`. Use Node.js 24 to regenerate the bundled
+For the release dashboard, edit `web/src/dashboard.ts` and
+`rolloutbench/assets/dashboard.css`. For the tool trace viewer, edit
+`web/src/report.ts` and `rolloutbench/assets/report.css`.
+Use Node.js 24 to regenerate the bundled
 script from the locked dependencies.
 
 ```sh
@@ -44,14 +48,24 @@ npm run build
 cd ..
 ```
 
-Commit the generated `rolloutbench/assets/report.js` alongside its TypeScript
-source. Re-run the demo and check that the HTML works offline, on a narrow
+Commit any updated `rolloutbench/assets/*.js` alongside the TypeScript
+source. Re-run the example and check that the HTML works offline, on a narrow
 screen and with the keyboard.
 
 For the automated browser check, install Chrome, run both `rolloutbench demo`
 (expected exit code 1) and `rolloutbench demo --fixed` from the checkout root,
 then run `node web/verify.cjs`. Find the screenshots under `.runs/` for
 visual review.
+
+For the release dashboard, run the following from the checkout with Chrome installed.
+The first command should exit with code 1. The second should pass. The browser
+test verifies the two comparisons, history, imports, filters and mobile layout.
+
+```sh
+rolloutbench run .runs/sample/bench.toml --include-values --out .runs/browser
+rolloutbench run .runs/sample/fixed.toml --include-values --out .runs/browser
+node web/dashboard-check.cjs .runs/browser
+```
 
 ## Preview the website
 

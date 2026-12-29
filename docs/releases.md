@@ -1,0 +1,144 @@
+# Test an AI release
+
+RolloutBench runs two targets on the same cases and grades them independently. A target may be a model, a Python function, another executable, a service or previously recorded responses. A release can improve the average and still break an important case. Check the individual regressions before relaxing a threshold.
+
+Start with the [offline example](release-examples.md), then use this guide for your project. For a checkout, install with `python -m pip install -e .` inside a Python 3.11+ environment. The installed runner has no third-party runtime dependencies.
+
+## Make a project
+
+Run `rolloutbench new evaluation`. This creates two project files, one dataset and three sets of recorded answers. The runner refuses to overwrite an existing directory. Commit the configuration, synthetic test inputs and grading rules to your repository. Keep credentials and private run artifacts out of version control.
+
+For example, a support team might compare two prompts on one local model. The following project uses the three [ticket routing cases](../examples/releases/routing.jsonl). Save it as `bench.toml` next to `routing.jsonl`. Set both model names to a tag installed on your Ollama server.
+
+```toml
+project = "Ticket routing"
+dataset = "routing.jsonl"
+repeat = 1
+jobs = 1
+
+[baseline]
+type = "ollama"
+name = "Original routing"
+model = "llama3:latest"
+prompt = 'Route the ticket. Return JSON with a queue of billing, shipping or access.'
+parse_json = true
+temperature = 0
+
+[candidate]
+type = "ollama"
+name = "Prioritize sign-in"
+model = "llama3:latest"
+prompt = 'Route the ticket. Choose access first for sign-in problems. Return JSON with a queue of billing, shipping or access.'
+parse_json = true
+temperature = 0
+
+[gates]
+max_regressions = 0
+min_pass_rate = 1.0
+```
+
+To isolate a model change, keep the prompt identical and change only `model`. To compare complete applications, use [Python, HTTP or command targets](targets.md). To evaluate factual or task-specific properties, write [custom grading rules](datasets.md). The release runner checks returned values. A claim that a refund succeeded cannot prove money moved. For observable effects, expose state from disposable tools or add [tool fault tests](guide.md).
+
+## Execute the comparison
+
+All file references in TOML are relative to the project file. Output paths are relative to your working directory. Run these commands in a shell where the installed CLI is available.
+
+```sh
+rolloutbench run bench.toml --dry-run
+rolloutbench run bench.toml --include-values --open
+rolloutbench run bench.toml --only blocked-login --repeat 3
+rolloutbench run bench.toml --tag shipping
+```
+
+- `--dry-run` checks the configuration and datasets without invoking a target. It loads trusted Python modules and grader files, which can execute top-level code. It cannot verify remote availability.
+- `--only` and `--tag` restrict the run. Both apply when combined. A filtered run says nothing about excluded cases.
+- `--repeat N` repeats each case N times. Compare **Passed every trial** against the pass rate to spot inconsistent results. A replay repeats the saved answer and supplies no evidence about variability.
+- `--jobs N` allows up to 64 case pairs in flight. Both targets within a pair run sequentially. New runs alternate which version goes first. Default concurrency is one. Use isolated state and thread-safe adapters when increasing it. Watch provider rate limits and costs.
+- `--out DIR` sets the history root, defaulting to `.runs/releases`. Use the same directory with `history`, `dashboard`, `diff` and `--baseline-run`.
+- `--include-values` includes input, expected values and target outputs. Without it, records retain IDs, tags, target names, check names, scores, error categories, usage and timings. Prompt text and API keys are never required in the dashboard. Inspect metadata before sharing.
+- `--open` opens the local dashboard in a browser. Omit it in CI.
+
+A complete run with two live targets makes `2 × cases × repeat` target invocations. An agent may make more than one underlying API call. There is no implicit retry of a failed model request. Use disposable services. The runner does not isolate Python code or undo external writes.
+
+## Decide whether to ship
+
+Each trial receives the weighted mean of its check scores, between zero and one. A passing trial must meet every check's threshold. The dashboard's quality score is the arithmetic mean of trial scores. Pass rate counts passing trials. An execution error scores zero, is displayed separately and always blocks the release, even when the baseline errored.
+
+| Baseline | Candidate | Classification |
+| --- | --- | --- |
+| Pass | Fail | Regression |
+| Fail | Pass | Fix |
+| Pass | Pass | Stable |
+| Fail | Fail | Persistent failure |
+| Error on either side | Any | Execution error |
+
+Configure thresholds in `[gates]`. Only the first two gates are enabled by default. Omit unused optional thresholds. A missing measurement required by a configured gate blocks the release.
+
+| Setting | Meaning |
+| --- | --- |
+| `max_regressions` | Maximum newly failing trial pairs, default 0 |
+| `min_pass_rate` | Minimum passing fraction, default 1.0 |
+| `min_score` | Minimum mean candidate score, 0 to 1 |
+| `max_score_drop` | Maximum absolute drop in mean score, for example 0.02 |
+| `max_pass_rate_drop` | Maximum absolute drop in pass fraction |
+| `max_p95_ms` | Maximum candidate p95 in milliseconds |
+| `max_p95_increase_pct` | Maximum relative p95 growth, for example 10 for ten percent |
+| `max_cost_usd` | Maximum total candidate cost for this run |
+| `max_cost_increase_pct` | Maximum relative growth in total cost |
+| `max_tokens` | Maximum combined candidate input and output tokens |
+
+Limits include equality. Latency uses a monotonic clock and includes adapter work, process startup, network time and cold starts. The p95 is the observation at rank `ceil(0.95 × trials)` in ascending order. For a small sample it can equal the maximum. A replay uses supplied timing. Treat samples collected under different loads or with different adapter types cautiously.
+
+Cost uses explicit `cost_usd` or [configured token rates](targets.md). The CLI never guesses prices. A token total, cost total or latency metric is unknown if any trial lacks the corresponding observation. A positive value over a zero baseline has no defined percentage increase. A zero-to-zero change is zero. These checks run after evaluation and cannot stop a provider from billing calls already made.
+
+## Compare against history
+
+```sh
+rolloutbench history --project "Ticket routing" --limit 10
+rolloutbench dashboard --open
+rolloutbench run bench.toml --baseline-run PREVIOUS_ID
+rolloutbench diff PREVIOUS_ID CURRENT_ID
+```
+
+Replace the IDs with those printed by `history`. A directory containing `results.json` or the JSON file itself also works. Saved candidates retain their scores even when outputs were omitted.
+
+- `--baseline-run` uses the prior candidate as the baseline and calls only the new candidate. The old endpoint and its credentials are unnecessary.
+- `diff` compares two saved candidates using the newer command argument's configured thresholds. It sends no requests. The result has its own ID and both source IDs. Include `--include-values` if you intend to retain any originally saved outputs.
+- Both require matching project name, ordered dataset selection, rubric content, trial IDs and repeat count. The dataset fingerprint includes directly referenced custom grader source. Dependency versions, imported helper files, model weights and server state are outside that fingerprint. Record them separately for reproducibility.
+- A prior run with candidate execution errors is ineligible as a baseline. An ordinary failing score remains comparable.
+- The offline dashboard opens the latest run. Use **Run history** to select another, **Compare against** to preview a compatible saved candidate as baseline, and **Release checks** to inspect limits. **Import runs** reads local release JSON files into that tab. A preview changes no saved decision.
+
+Each run gets a fresh directory containing `summary.md`, `results.json`, `junit.xml` and a standalone `report.html`. The separate `dashboard.html` in the history root contains the latest 30 runs by default, including any previously saved sensitive outputs. Share individual reviewed artifacts. Use `rolloutbench dashboard --limit N --project NAME` to regenerate a smaller view. Files stay on disk until you remove them.
+
+## CI and Python
+
+Exit code 0 means all configured gates passed. Code 1 blocks the release, including execution errors or incomplete required measurements. Code 2 signals a configuration, command or file error. JUnit emits one test per gate to reflect the configured policy. Inspect individual trials in JSON or HTML.
+
+In a job with your repository checked out and Python 3.11+ installed, point the CLI at a trusted project. Never give unreviewed code production credentials.
+
+```yaml
+- name: Install RolloutBench
+  run: python -m pip install https://github.com/poshithNandyala/RolloutBench/releases/download/v0.2.0/rolloutbench-0.2.0-py3-none-any.whl
+- name: Compare releases
+  run: rolloutbench run evaluation/bench.toml --out evidence
+- name: Summarize results on Linux
+  if: always()
+  run: |
+    for summary in evidence/*/summary.md; do
+      if test -f "$summary"; then cat "$summary" >> "$GITHUB_STEP_SUMMARY"; fi
+    done
+```
+
+Run the same gate in pytest.
+
+```python
+from rolloutbench import evaluate
+
+
+def test_release():
+    report = evaluate("evaluation/bench.toml")
+    report.write(".runs/ci")
+    report.assert_passed()
+```
+
+The in-memory report includes responses. `report.to_dict()` and `report.write()` redact values by default. Use `compare_saved(previous, current)` on two report dictionaries for offline comparisons.
