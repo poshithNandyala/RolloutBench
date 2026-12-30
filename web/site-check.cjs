@@ -1,6 +1,7 @@
 // Exercise the built site at its project subpath. Use --live to check the deployment.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const { createHash } = require("node:crypto");
 const path = require("node:path");
 const { chromium } = require("playwright-core");
 
@@ -307,6 +308,25 @@ async function check() {
     await find(".runrow").filter({ hasText: "Desk v2.1" }).click();
     assert.equal(await find(".verdict").innerText(), "Passed");
     await fits(390);
+    const pins = require("../site/downloads.json");
+    for (const [tag, assets] of Object.entries(pins)) {
+      for (const [name, sha] of Object.entries(assets)) {
+        const relative = "downloads/" + tag + "/" + name;
+        const url = origin + relative;
+        const file = path.join(dist, relative);
+        if (live || fs.existsSync(file)) {
+          const data = live
+            ? await (await page.request.get(url)).body()
+            : fs.readFileSync(file);
+          assert.equal(
+            createHash("sha256").update(data).digest("hex"),
+            sha,
+            relative,
+          );
+        }
+        ids.set(url, []);
+      }
+    }
     for (const link of links) {
       const [url, id] = link.split("#");
       assert.ok(ids.has(url), `Unknown page ${url}`);

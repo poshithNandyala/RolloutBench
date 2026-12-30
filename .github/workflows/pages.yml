@@ -46,6 +46,10 @@ jobs:
         env:
           PYTHONPATH: .
         run: python site/build.py
+      - name: Verify and mirror the pinned public release downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python site/mirror.py
       - name: Check the generated site in Chrome
         run: node web/site-check.cjs
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1

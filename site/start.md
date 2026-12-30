@@ -49,7 +49,7 @@ python rolloutbench.pyz create
 
 ### Install the wheel
 
-To skip building from source, install the prebuilt wheel from GitHub Releases instead.
+The project site mirrors the published wheel. Pip checks the download against the release checksum below.
 
 ```sh
 {{wheel}}

@@ -95,6 +95,12 @@ on both layouts with reduced motion enabled and disabled.
 Geist, Geist Mono and Newsreader are distributed under the SIL Open Font
 License. Copies of the licenses are in `site/static/fonts/`.
 
+The offline site build skips binary downloads. To test a mirror locally run
+`python site/mirror.py --from-dir PATH_TO_RELEASE_FILES` after building.
+Pages downloads the public assets from GitHub Releases and verifies them
+against the SHA-256 digests in `site/downloads.json`. Add a version to that
+file only after checking the published wheel and portable app.
+
 The Pages workflow rebuilds and checks the site for relevant changes on
 `main`. Run `node web/site-check.cjs --live` to check the deployed version.
 

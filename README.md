@@ -19,7 +19,7 @@ python -m pip install https://github.com/poshithNandyala/RolloutBench/archive/re
 rolloutbench create
 ```
 
-Choose a connector in the terminal. The [setup guide](docs/onboarding.md) covers offline replay, Python, Node, HTTP, n8n, LangGraph, OpenAI Agents SDK, OpenAI-compatible chat, Ollama and AI grading. The wizard writes an editable project and prints the commands to run it. `rolloutbench doctor .` checks the setup offline. Prefer a single file? [Download the Python app](https://github.com/poshithNandyala/RolloutBench/releases/download/v0.4.0/rolloutbench.pyz) and run `python rolloutbench.pyz create`.
+Choose a connector in the terminal. The [setup guide](docs/onboarding.md) covers offline replay, Python, Node, HTTP, n8n, LangGraph, OpenAI Agents SDK, OpenAI-compatible chat, Ollama and AI grading. The wizard writes an editable project and prints the commands to run it. `rolloutbench doctor .` checks the setup offline. Prefer a single file? [Download the Python app](https://poshithnandyala.github.io/RolloutBench/downloads/v0.4.0/rolloutbench.pyz) and run `python rolloutbench.pyz create`.
 
 ### Reproduce the website demo
 

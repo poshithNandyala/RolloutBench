@@ -23,10 +23,14 @@ from rolloutbench import __version__, compare, demo, evaluate, journal  # noqa: 
 REPO = "https://github.com/poshithNandyala/RolloutBench"
 ORIGIN = "https://poshithnandyala.github.io/RolloutBench/"
 INSTALL = f"python -m pip install {REPO}/archive/refs/tags/v{__version__}.zip"
-WHEEL = (
-    f"python -m pip install {REPO}/releases/download/v{__version__}/"
-    f"rolloutbench-{__version__}-py3-none-any.whl"
+PINS = json.loads((SITE / "downloads.json").read_text(encoding="utf-8")).get(f"v{__version__}", {})
+DOWNLOADS = (
+    f"{ORIGIN}downloads/v{__version__}/" if PINS else f"{REPO}/releases/download/v{__version__}/"
 )
+WHEEL_NAME = f"rolloutbench-{__version__}-py3-none-any.whl"
+WHEEL = f"python -m pip install {DOWNLOADS}{WHEEL_NAME}"
+if PINS:
+    WHEEL += "#sha256=" + PINS[WHEEL_NAME]
 SECTIONS = [
     ("", "Get started", SITE / "start.md"),
     ("onboarding", "Choose a starter", ROOT / "docs/onboarding.md"),
@@ -163,9 +167,7 @@ def docs(out):
         root = "../" if slug else "./"
         text = source.read_text(encoding="utf8")
         text = text.replace("{{install}}", INSTALL).replace("{{wheel}}", WHEEL)
-        text = text.replace(
-            "{{portable}}", f"{REPO}/releases/download/v{__version__}/rolloutbench.pyz"
-        )
+        text = text.replace("{{portable}}", DOWNLOADS + "rolloutbench.pyz")
         md = markdown.Markdown(
             extensions=["tables", "fenced_code", "codehilite", "toc"],
             extension_configs={"codehilite": {"guess_lang": False}, "toc": {"toc_depth": "2-3"}},
@@ -230,6 +232,7 @@ def build(out):
     payload = json.dumps(runs, separators=(",", ":"), allow_nan=False)
     home = template(
         "home.html",
+        portable=DOWNLOADS + "rolloutbench.pyz",
         repo=REPO,
         terrain=asset("terrain.js"),
         relief=asset("relief.js"),
