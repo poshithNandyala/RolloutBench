@@ -63,9 +63,125 @@ document.querySelectorAll(".snippet, .codehilite").forEach((snippet) => {
 
 function setUpDemo() {
   const $ = (id) => document.getElementById(id);
-  const { releases: runs, receipts } = JSON.parse($("records").textContent);
+  const {
+    releases: runs,
+    receipts,
+    judged,
+  } = JSON.parse($("records").textContent);
   const tabs = [...document.querySelectorAll("[data-run]")];
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const gradeButtons = [...document.querySelectorAll("[data-grade]")];
+  function displayGrade(index, animate) {
+    const row = judged[index];
+    for (const button of gradeButtons)
+      button.setAttribute(
+        "aria-pressed",
+        String(Number(button.dataset.grade) === index),
+      );
+    $("judge-case").textContent =
+      row.id === "pickup"
+        ? "01  /  Pickup instructions"
+        : "02  /  Delivery estimates";
+    $("judge-request").textContent = row.input;
+    $("criterion").textContent =
+      row.id === "pickup"
+        ? "Accept any wording that directs the customer to the library front desk."
+        : "Explain the uncertainty. A delivery date cannot be guaranteed.";
+    $("judgements").replaceChildren();
+    for (const [side, title] of [
+      ["baseline", "Current"],
+      ["candidate", "Update"],
+    ]) {
+      const answer = row[side];
+      const grade = answer.checks.find((c) => c.judge);
+      const item = document.createElement("div");
+      const label = document.createElement("span");
+      label.textContent = title;
+      const text = document.createElement("p");
+      text.textContent = answer.output.reply;
+      const verdict = document.createElement("b");
+      verdict.className = grade.passed ? "accepted" : "rejected";
+      verdict.textContent =
+        (grade.passed ? "Pass" : "Fail") +
+        " · " +
+        Math.round(100 * grade.score) +
+        "%";
+      item.append(label, text, verdict);
+      $("judgements").append(item);
+      if (side === "candidate") $("judge-reason").textContent = grade.reason;
+    }
+    $("judge-card").classList.toggle("changed-grade", !row.candidate.passed);
+    if (animate && !motion.matches)
+      $("judge-card").animate(
+        [
+          { opacity: 0.45, transform: "translateY(4px)" },
+          { opacity: 1, transform: "none" },
+        ],
+        { duration: 300, easing: "ease-out" },
+      );
+  }
+  gradeButtons.forEach((button) =>
+    button.addEventListener("click", () =>
+      displayGrade(Number(button.dataset.grade), true),
+    ),
+  );
+  displayGrade(1, false);
+  const starterNotes = {
+    guided:
+      "Choose a folder and a connector in your terminal. The guide writes editable files and shows the next commands.",
+    replay:
+      "Compare recorded replies, then run regression.toml to see a release get blocked.",
+    python: "Edit the sample Python function to call your own application.",
+    command:
+      "Start with a Node.js script. Any executable that reads and writes JSON can replace it.",
+    http: "Use the included local server or connect your own HTTPS endpoint.",
+    n8n: "Import the inactive workflow.json into a test instance. Check the webhook before publishing it.",
+    "openai-agents":
+      "Get an async Python adapter. Install the SDK and supply your own key before live calls.",
+    langgraph:
+      "Get a small Python graph. Replace its routing node with your own workflow.",
+    ollama:
+      "Choose a model installed in Ollama. Edit the model tag in bench.toml before running.",
+    openai:
+      "Check the model and endpoint in bench.toml and supply your own key for live requests.",
+    judge:
+      "Use your installed Ollama model. Try the labeled examples before grading your agents.",
+    "judge-api":
+      "Supply REVIEW_API_KEY in your environment. Verify the model and endpoint before sharing inputs with your provider. Charges may apply.",
+  };
+  function chooseStarter() {
+    const selected = $("starter").value;
+    const guided = selected === "guided";
+    const template =
+      selected === "judge-api" ? "judge --judge-provider openai" : selected;
+    $("template-note").textContent = starterNotes[selected];
+    function command(id, source) {
+      $(id).replaceChildren(
+        ...source.split(/(--[a-z-]+)/g).map((part, i) => {
+          if (i % 2 === 0) return document.createTextNode(part);
+          const flag = document.createElement("span");
+          flag.textContent = part;
+          return flag;
+        }),
+      );
+    }
+    command(
+      "start-command",
+      "rolloutbench create" + (guided ? "" : " evaluation -t " + template),
+    );
+    $("sample-note").textContent = guided
+      ? "From the new folder, try the sample printed by the guide. Here’s the default replay."
+      : "Compare synthetic replies offline. Then run the doctor command from the guide to check your configuration.";
+    command(
+      "sample-command",
+      (guided ? "" : "cd evaluation\n") +
+        "rolloutbench run " +
+        (guided || selected === "replay" ? "bench" : "smoke") +
+        ".toml --include-values --open",
+    );
+  }
+  $("starter").addEventListener("change", chooseStarter);
+  chooseStarter();
   const cases = [
     [
       "return-day-31",

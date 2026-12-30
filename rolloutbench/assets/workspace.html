@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Release review · RolloutBench</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        background: #f6f7f4;
+        color: #151e1a;
+        margin: 0;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      header {
+        background: #10241f;
+        color: #fff;
+      }
+      nav,
+      main {
+        width: min(1024px, 90%);
+        margin: auto;
+      }
+      nav,
+      .bar,
+      .actions {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      nav,
+      .bar {
+        justify-content: space-between;
+      }
+      nav {
+        min-height: 74px;
+        padding: 12px 0;
+      }
+      strong {
+        letter-spacing: -0.04em;
+        font-size: 19px;
+      }
+      strong:before {
+        content: "";
+        display: inline-block;
+        width: 14px;
+        height: 15px;
+        transform: skew(-22deg);
+        background: linear-gradient(
+          90deg,
+          #85edbd 38%,
+          transparent 38% 55%,
+          #85edbd 55%
+        );
+        margin-right: 11px;
+      }
+      main {
+        padding: 6vh 0;
+      }
+      h1 {
+        font-size: clamp(2rem, 5vw, 3.5rem);
+        letter-spacing: -0.055em;
+        line-height: 1.05;
+        margin: 14px 0 22px;
+      }
+      h2 {
+        font-size: 24px;
+        letter-spacing: -0.04em;
+        margin: 4px 0;
+      }
+      p {
+        color: #455650;
+        margin: 10px 0;
+      }
+      button,
+      input {
+        font: inherit;
+        border: 1px solid #c2cbc6;
+        border-radius: 8px;
+        padding: 10px 16px;
+        color: inherit;
+        background: white;
+      }
+      button {
+        cursor: pointer;
+        font-size: 15px;
+        font-weight: 600;
+      }
+      button:hover {
+        border-color: #167455;
+        box-shadow: 0 2px 5px #173c2824;
+      }
+      button:disabled {
+        opacity: 0.6;
+        cursor: wait;
+      }
+      .primary {
+        color: white;
+        background: #126349;
+        border-color: #126349;
+      }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 3px solid #298477;
+        outline-offset: 3px;
+      }
+      article,
+      form {
+        border: 1px solid #d6ddd8;
+        background: white;
+        padding: clamp(16px, 4vw, 32px);
+        border-radius: 14px;
+        margin: 18px 0;
+        box-shadow: 0 3px 10px #0f321006;
+      }
+      form {
+        max-width: 540px;
+      }
+      input {
+        display: block;
+        margin: 8px 0 20px;
+        width: 100%;
+      }
+      small,
+      code,
+      summary {
+        font:
+          13px/1.6 ui-monospace,
+          monospace;
+      }
+      summary {
+        cursor: pointer;
+        color: #445c54;
+      }
+      small {
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+      main,
+      code {
+        overflow-wrap: anywhere;
+      }
+      code {
+        display: block;
+        margin-top: 6px;
+      }
+      .actions {
+        margin: 18px 0 0;
+      }
+      .badge {
+        font-size: 13px;
+        border-radius: 6px;
+        padding: 6px 10px;
+        color: #754300;
+        background: #fff1d5;
+      }
+      .pass {
+        color: #135d3a;
+        background: #cefae4;
+      }
+      .block {
+        color: #952d25;
+        background: #ffe6df;
+      }
+      #message {
+        color: #125a43;
+        min-height: 24px;
+      }
+      #message.error {
+        color: #952d25;
+      }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <strong>RolloutBench</strong
+        ><span id="identity">Private workspace</span>
+      </nav>
+    </header>
+    <main>
+      <small>Release review</small>
+      <div class="bar">
+        <h1 id="project">Team workspace</h1>
+        <div id="account" class="bar" hidden>
+          <button id="refresh">Refresh</button
+          ><button id="leave">Sign out</button>
+        </div>
+      </div>
+      <form id="login">
+        <label for="token">Workspace token</label>
+        <input
+          id="token"
+          type="password"
+          autocomplete="off"
+          required
+          minlength="32"
+          maxlength="256"
+          aria-describedby="hint"
+        />
+        <button class="primary">Sign in</button>
+        <p id="hint">
+          Your token stays in this tab's memory. Refreshing the page signs you
+          out.
+        </p>
+      </form>
+      <p id="message" role="status"></p>
+      <section id="queue" aria-label="Release summaries"></section>
+    </main>
+    <script>
+      const byId = (key) => document.getElementById(key);
+      const login = byId("login"),
+        queue = byId("queue"),
+        message = byId("message");
+      let token = "";
+      function add(parent, kind, text, css) {
+        const element = document.createElement(kind);
+        element.textContent = text;
+        if (css) element.className = css;
+        parent.append(element);
+        return element;
+      }
+      async function request(data) {
+        const response = await fetch("/v1", {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer " + token,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(data),
+          cache: "no-store",
+          redirect: "error",
+          signal: AbortSignal.timeout(15000),
+        });
+        if (!response.ok)
+          throw Error(
+            response.status === 403
+              ? "Access denied. Check your token and role."
+              : "Unable to verify this request. Refresh before trying again.",
+          );
+        return response.json();
+      }
+      function display(info) {
+        byId("identity").textContent = info.user + " / " + info.role;
+        byId("project").textContent = info.project;
+        login.hidden = true;
+        byId("account").hidden = false;
+        queue.replaceChildren();
+        for (const item of info.runs) {
+          const card = add(queue, "article", "");
+          const title = add(card, "div", "", "bar");
+          add(title, "small", item.target + " / " + item.revision);
+          const votes = Object.entries(item.reviews);
+          const held = votes.some(([, v]) => v === "hold");
+          const state =
+            !item.ok || item.errors
+              ? "Checks blocked"
+              : held
+                ? "On hold"
+                : item.ready
+                  ? "Approved"
+                  : "Needs review";
+          add(
+            title,
+            "b",
+            state,
+            "badge " +
+              (item.ready
+                ? "pass"
+                : held || !item.ok || item.errors
+                  ? "block"
+                  : ""),
+          );
+          add(card, "h2", item.passed + " of " + item.total + " trials passed");
+          add(
+            card,
+            "p",
+            item.regressions +
+              " regressions · " +
+              item.errors +
+              " errors · " +
+              item.author +
+              " · " +
+              new Date(item.created).toLocaleString(),
+          );
+          add(card, "code", item.id);
+          const details = add(card, "details", "");
+          add(details, "summary", "Report SHA-256");
+          add(details, "code", item.digest);
+          add(
+            card,
+            "p",
+            votes.filter(([, v]) => v === "approve").length +
+              " of " +
+              item.required +
+              " approvals required" +
+              (votes.length
+                ? " · " + votes.map(([k, v]) => k + " (" + v + ")").join(", ")
+                : ""),
+          );
+          if (
+            info.role === "reviewer" &&
+            info.user !== item.author &&
+            item.ok &&
+            !item.errors
+          ) {
+            const actions = add(card, "div", "", "actions");
+            for (const decision of ["approve", "hold"]) {
+              const button = add(
+                actions,
+                "button",
+                decision === "approve" ? "Approve" : "Hold",
+                decision === "approve" ? "primary" : "",
+              );
+              button.onclick = () =>
+                update({
+                  op: "review",
+                  id: item.id,
+                  digest: item.digest,
+                  decision,
+                });
+            }
+          }
+        }
+      }
+      async function update(decision) {
+        document.querySelectorAll("button").forEach((b) => (b.disabled = true));
+        message.className = "";
+        message.textContent = "Checking workspace…";
+        try {
+          if (decision) await request(decision);
+          const info = await request({ op: "list" });
+          display(info);
+          message.textContent = info.runs.length
+            ? (decision ? "Decision saved. " : "") +
+              "Showing the latest " +
+              info.runs.length +
+              " releases. Verify the full report in your trusted CI before approval."
+            : "No reports yet. Publish a release from your CI.";
+        } catch (error) {
+          message.className = "error";
+          message.textContent = error.message;
+          if (!login.hidden) queue.replaceChildren();
+          else token = "";
+        } finally {
+          document
+            .querySelectorAll("button")
+            .forEach((b) => (b.disabled = false));
+        }
+      }
+      login.onsubmit = (event) => {
+        event.preventDefault();
+        token = byId("token").value;
+        login.reset();
+        update();
+      };
+      byId("refresh").onclick = () => update();
+      byId("leave").onclick = () => {
+        token = "";
+        location.reload();
+      };
+    </script>
+  </body>
+</html>

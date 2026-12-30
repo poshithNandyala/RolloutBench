@@ -1160,6 +1160,207 @@ h2 i {
 .factline {
   margin-top: 20px;
 }
+.judging {
+  border-top: 1px solid var(--line);
+  background: linear-gradient(125deg, #eef3eb, #f6f6f0 76%);
+}
+.judging .split {
+  grid-template-columns: 0.87fr 1.13fr;
+  align-items: center;
+  gap: 6%;
+}
+.judge-intro p {
+  max-width: 24em;
+  color: var(--fade);
+  font-size: clamp(1.05rem, 1.33vw, 1.26rem);
+  margin: 22px 0;
+  line-height: 1.58;
+  letter-spacing: -0.018em;
+}
+.judge-sheet {
+  background: #fffefa;
+  border: 1px solid #cbd7cf;
+  border-radius: 16px;
+  position: relative;
+  box-shadow:
+    0 3px 5px #182e2210,
+    0 18px 60px -32px #25473550;
+  min-width: 0;
+}
+.judge-tabs,
+.judge-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 14px 18px;
+}
+.judge-tabs {
+  border-bottom: 1px solid #e1e6dc;
+}
+.judge-tabs button {
+  flex: 1;
+  min-height: 44px;
+  background: transparent;
+  border: none;
+  font-size: 0.96rem;
+  font-weight: 550;
+  border-radius: 7px;
+  color: var(--fade);
+  transition:
+    background 0.25s,
+    color 0.25s;
+}
+.judge-tabs button:hover {
+  background: var(--mint);
+  color: var(--teal);
+}
+.judge-tabs button[aria-pressed="true"] {
+  color: #f5fff5;
+  background: #12342d;
+}
+#judge-card {
+  padding: clamp(20px, 2.45vw, 38px);
+}
+.paper-label,
+#judgements b,
+#judgements span,
+.judge-meta {
+  font: 500 0.78rem/1.55 var(--mono);
+  color: #49655f;
+}
+.paper-label {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+#judge-card h3 {
+  font-size: clamp(1.4rem, 1.93vw, 2rem);
+  font-weight: 520;
+  line-height: 1.16;
+  letter-spacing: -0.046em;
+  margin: 9px 0 12px;
+}
+#criterion,
+#judge-note p {
+  font-size: 1rem;
+  line-height: 1.45;
+  color: var(--fade);
+}
+#judgements {
+  margin: 22px 0;
+  border-top: 1px dashed #bacbc2;
+}
+#judgements > div {
+  display: grid;
+  grid-template-columns: 4rem 1fr auto;
+  gap: 16px;
+  padding: 20px 0;
+  align-items: baseline;
+  border-bottom: 1px dashed #bacbc2;
+}
+#judgements b {
+  font-weight: 550;
+  white-space: nowrap;
+}
+#judgements .accepted {
+  color: #006049;
+}
+#judgements .rejected {
+  color: #ac3212;
+}
+#judgements p {
+  font-size: 1.07rem;
+  line-height: 1.44;
+  letter-spacing: -0.016em;
+}
+#judge-note {
+  background: #e7f5ec;
+  border-left: 3px solid #0a7955;
+  border-radius: 0 4px 4px 0;
+  padding: 14px 19px;
+}
+#judge-note strong {
+  font-size: 0.9rem;
+  font-weight: 610;
+  display: block;
+  margin-bottom: 4px;
+  color: #09583f;
+}
+.changed-grade #judge-note {
+  background: #fff0e7;
+  border-color: #b73e16;
+}
+.changed-grade #judge-note strong {
+  color: #933414;
+}
+#judge-note p {
+  color: #283d36;
+}
+.judge-meta {
+  flex-wrap: wrap;
+  padding: 16px clamp(20px, 2.45vw, 38px);
+  border-top: 1px solid var(--line);
+  font-size: 0.76rem;
+}
+.judge-meta a {
+  color: var(--teal);
+  text-underline-offset: 3px;
+  font-weight: 580;
+}
+.starter-choice {
+  margin-top: 17px;
+  display: flex;
+  gap: 15px;
+  align-items: center;
+  flex-wrap: wrap;
+  color: var(--fade);
+  font: 500 0.85rem/1.4 var(--mono);
+}
+.starter-choice select {
+  width: min(100%, 19rem);
+  padding: 0.74rem 0.85rem;
+  font:
+    500 1rem/1.4 Geist,
+    system-ui,
+    sans-serif;
+  cursor: pointer;
+  color: var(--ink);
+  background: #fffefa;
+  border: 1px solid #abbdb1;
+  border-radius: 7px;
+}
+@media (max-width: 1000px) {
+  .judging .split {
+    grid-template-columns: 1fr;
+    gap: 38px;
+  }
+  .judge-intro p {
+    max-width: 35em;
+  }
+}
+@media (max-width: 600px) {
+  #judgements > div {
+    grid-template-columns: 1fr auto;
+    gap: 6px 12px;
+    padding: 16px 0;
+  }
+  #judgements p {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .judge-tabs {
+    padding: 10px;
+  }
+  .judge-tabs button {
+    font-size: 0.87rem;
+  }
+  .judge-meta {
+    gap: 11px;
+  }
+  .starter-choice {
+    gap: 6px;
+  }
+}
 .integrations {
   background: linear-gradient(120deg, #091915, #081412 57%, #0b1c18);
 }

@@ -75,6 +75,31 @@
   </div>
   <script type="application/json" id="records">{{releases}}</script>
 </section>
+<section class="section judging" id="judge" aria-labelledby="judge-heading">
+  <div class="frame split">
+    <div class="judge-intro">
+      <div class="kicker">AI grading</div>
+      <h2 id="judge-heading">Can both answers<br><i>be right?</i></h2>
+      <p>Yes. You write the criteria and choose a judge. It scores each answer on its own. A paraphrase can pass. A promise the agent can’t keep should fail.</p>
+      <p>Use a local Ollama model or your own OpenAI-compatible API. Keep exact checks for actions, amounts and permissions.</p>
+      <a class="inline" href="./docs/judges/">Set up and calibrate a judge</a>
+    </div>
+    <div class="judge-sheet">
+      <div class="judge-tabs" role="group" aria-label="Choose an AI grading example">
+        <button type="button" data-grade="1" aria-pressed="true">Same meaning</button>
+        <button type="button" data-grade="0" aria-pressed="false">False promise</button>
+      </div>
+      <div id="judge-card" aria-live="polite" aria-atomic="true">
+        <span class="paper-label" id="judge-case"></span>
+        <h3 id="judge-request"></h3>
+        <p id="criterion"></p>
+        <div id="judgements"></div>
+        <div id="judge-note"><strong>Judge’s note</strong><p id="judge-reason"></p></div>
+      </div>
+      <div class="judge-meta"><span>Recorded · Llama 3 via Ollama</span><a href="./dashboard/judge/">Inspect both cases ↗</a></div>
+    </div>
+  </div>
+</section>
 <section class="section integrations dark" id="integrations" aria-labelledby="connect-heading">
   <div class="frame">
     <div class="kicker">How it works</div>
@@ -119,18 +144,34 @@
     <div class="quick-title">
       <div class="kicker">Quickstart</div>
       <h2 id="quick-heading">Your first<br><i>comparison.</i></h2>
-      <p>Use Python 3.11 or newer in a virtual environment. The starter runs locally with no model, API key or account.</p>
+      <p>Use Python 3.11 or newer in a virtual environment. Every starter includes an offline check. No account or API key needed to try it.</p>
       <a class="inline" href="./docs/">Full installation guide</a>
     </div>
     <div class="steps">
-      <div><span class="number">01</span><h3>Install RolloutBench</h3><p>Install v{{version}} from <a href="{{repo}}/releases/tag/v{{version}}">GitHub Releases</a>.</p>
+      <div><span class="number">01</span><h3>Install RolloutBench</h3><p>Install v{{version}} below or <a href="{{repo}}/releases/download/v{{version}}/rolloutbench.pyz">download the single Python file</a>.</p>
         <div class="snippet"><pre><code>{{install}}</code></pre></div></div>
-      <div><span class="number">02</span><h3>Catch three regressions</h3><p>Create the support project and open the dashboard. The first run deliberately exits with code 1.</p>
-        <div class="snippet"><pre><code>rolloutbench new evaluation
-rolloutbench run evaluation/bench.toml <span>--include-values</span> <span>--open</span></code></pre></div></div>
-      <div><span class="number">03</span><h3>Verify the repair</h3><p>All 12 cases should pass. Open <b>Run history</b> to compare releases.</p>
-        <div class="snippet"><pre><code>rolloutbench run evaluation/fixed.toml <span>--include-values</span> <span>--open</span></code></pre></div></div>
-      <a class="inline" href="./docs/targets/">Connect your own agent</a>
+      <div><span class="number">02</span><h3>Pick a starting point</h3>
+        <label class="starter-choice">Template
+          <select id="starter">
+            <option value="guided">Interactive guide</option>
+            <option value="replay">Offline replay</option>
+            <option value="python">Python</option>
+            <option value="command">Node.js / CLI</option>
+            <option value="http">HTTP service</option>
+            <option value="n8n">n8n workflow</option>
+            <option value="openai-agents">OpenAI Agents SDK</option>
+            <option value="langgraph">LangGraph</option>
+            <option value="ollama">Local Ollama</option>
+            <option value="openai">OpenAI-compatible API</option>
+            <option value="judge">AI judge · local</option>
+            <option value="judge-api">AI judge · your API</option>
+          </select>
+        </label>
+        <p id="template-note">Choose a folder and a connector in your terminal. The guide writes editable files and shows the next commands.</p>
+        <div class="snippet"><pre><code id="start-command">rolloutbench create</code></pre></div></div>
+      <div><span class="number">03</span><h3>Run the offline example</h3><p id="sample-note">From the new folder, try the sample printed by the guide. Here’s the default replay.</p>
+        <div class="snippet"><pre><code id="sample-command">rolloutbench run bench.toml --include-values --open</code></pre></div></div>
+      <a class="inline" href="./docs/onboarding/">Connect your own agent</a>
     </div>
   </div>
 </section>
@@ -139,10 +180,11 @@ rolloutbench run evaluation/bench.toml <span>--include-values</span> <span>--ope
       <button type="button" id="explore" class="inline">Search all guides</button></div>
   <div class="questions">
     <details><summary>What can I compare?</summary><p>Try two prompts on one model, swap the model while keeping the prompt fixed, or compare two implementations of an entire agent. Keep the requests and scoring rules the same. The <a href="./docs/examples/">examples</a> cover prompt changes, a Python-to-Node migration and replaying saved answers.</p></details>
-    <details><summary>How does RolloutBench score an answer?</summary><p>You define the expected result for each input. Check exact values, JSON fields, patterns or token overlap, or write a custom Python grader. The quality score averages weighted checks. Pass rate counts trials that satisfy every check. <a href="./docs/datasets/">Explore grading rules</a>.</p></details>
+    <details><summary>Who supplies the AI judge?</summary><p>You choose the model and the rubric. Select local Ollama or supply your own OpenAI-compatible endpoint and key. The provider receives the input, selected answer, rubric and optional reference. <a href="#judge">See two recorded examples</a> or use <a href="./docs/datasets/">rule-based checks</a> without a judge.</p></details>
+    <details><summary>Can I bring my existing workflow?</summary><p>Start with <a href="./docs/onboarding/">n8n, LangGraph or the OpenAI Agents SDK</a>. You can also <a href="./docs/traces/">turn reviewed traces into cases</a> and <a href="./docs/distributed/">split a suite across CI workers</a>.</p></details>
     <details><summary>Can it block a deployment?</summary><p>Yes. Run it in CI and require a successful exit. Lock a reviewed test suite, set a strict pass rate for critical cases and block on cost or latency limits. A required metric with missing data blocks the release. <a href="./docs/releases/#protect-critical-workflows">Configure release checks</a>.</p></details>
     <details><summary>Where do my prompts and results go?</summary><p>The CLI writes reports locally. Model and HTTP adapters send inputs to the service you configure. Reports omit payloads unless you use <code>--include-values</code>. Use trusted projects and disposable tools, and review saved files before sharing.</p></details>
-    <details><summary>Does a passing result guarantee a safe launch?</summary><p>It tells you how the candidate performed on the cases and checks you defined. Use representative data, test real effects with disposable services and keep load testing, monitoring and rollback procedures in place. <a href="./docs/method/">Read the limits of the tool tests</a>.</p></details>
+    <details><summary>What should a team check before launch?</summary><p>A pass covers the cases and checks you defined. <a href="./docs/load/">Measure staging performance</a>, request <a href="./docs/workspace/">independent approval</a> and connect <a href="./docs/canary/">canary and rollback hooks</a> to your own deployment and monitoring systems.</p></details>
     <details><summary>Is it free to use?</summary><p>RolloutBench is <a href="{{repo}}/blob/main/LICENSE">MIT licensed</a>. The CLI, offline dashboard and local examples are free. Providers can charge for requests you send to their services.</p></details>
   </div>
 </div></section>

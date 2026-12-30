@@ -31,6 +31,22 @@ rolloutbench --version
 
 The starter runs offline. It needs no API key, model download or extra service.
 
+### Pick a starter
+
+```sh
+rolloutbench create
+```
+
+Choose a new directory and one of [ten templates](onboarding.md). Every template includes an offline check. Run `rolloutbench doctor .` from the new directory to check your configuration before contacting a provider. To follow the website demo below, use a separate directory.
+
+### Run a single file
+
+[Download the portable Python app]({{portable}}). Use Python 3.11 or newer. Replace `rolloutbench` in any example with `python rolloutbench.pyz` from the download directory. Optional frameworks still need to be installed in the same Python environment.
+
+```sh
+python rolloutbench.pyz create
+```
+
 ### Install the wheel
 
 To skip building from source, install the prebuilt wheel from GitHub Releases instead.

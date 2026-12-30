@@ -44,7 +44,7 @@ Use UTF-8 JSON Lines or a JSON array of objects. Blank lines in JSON Lines are i
 | `expected` | Adds a strict whole-output equality check named `expected`. An explicit `null` requires a JSON null. |
 | `checks` | List of grading rules. Names must be unique in a case. |
 
-Every rule requires a `type`. Built-in rules take a `value`. Optional fields are `name`, `path` and `weight` (a positive finite number, default 1). If you omit names, repeated checks receive labels such as `contains` and `contains 2`. Only `token_f1` and `python` accept a `threshold` above zero and up to 1, inclusive. The default is 1.
+Every rule requires a `type`. Most checks take a `value`. Python checks use a file and function. Judge checks use a rubric. Optional fields are `name`, `path` and `weight` (a positive finite number, default 1). If you omit names, repeated checks receive labels such as `contains` and `contains 2`. `token_f1`, `python` and `judge` accept a `threshold` above zero and up to 1, inclusive. The default is 1.
 
 | Type | What earns credit |
 | --- | --- |
@@ -55,6 +55,7 @@ Every rule requires a `type`. Built-in rules take a `value`. Optional fields are
 | `regex` | Python `re.search` finds a match in text. Use anchors to match the whole response. |
 | `min_length`, `max_length` | A string, array or object has at least or at most the specified number of characters, elements or fields. Bounds are nonnegative integers. |
 | `token_f1` | Compares case-folded Unicode word tokens. Twice the shared token count divided by the two token counts combined gives a score from 0 to 1. Repeated words count individually. |
+| `judge` | An [AI judge](judges.md) scores each answer against a required `rubric` and optional `reference`. Configure `[judge]` in the TOML project. |
 | `python` | A trusted local function returns a boolean or a score in the range 0 to 1. |
 
 Token overlap measures wording. Two answers can share words while disagreeing on a price or policy. Use exact checks on structured fields for critical decisions.

@@ -6,7 +6,7 @@ Start with the [offline example](release-examples.md), then use this guide for y
 
 ## Make a project
 
-Run `rolloutbench new evaluation`. This creates two project files, one dataset and three sets of recorded answers. The runner refuses to overwrite an existing directory. Commit the configuration, synthetic test inputs and grading rules to your repository. Keep credentials and private run artifacts out of version control.
+Run `rolloutbench create` for the [setup wizard](onboarding.md), or `rolloutbench new evaluation` for the 12-case website demo. This creates two project files, one dataset and three sets of recorded answers. The runner refuses to overwrite an existing directory. Commit the configuration, synthetic test inputs and grading rules to your repository. Keep credentials and private run artifacts out of version control.
 
 For example, a support team might compare two prompts on one local model. The following project uses the three [ticket routing cases](../examples/releases/routing.jsonl). Save it as `bench.toml` next to `routing.jsonl`. Set both model names to a tag installed on your Ollama server.
 
@@ -138,7 +138,7 @@ Replace the IDs with those printed by `history`. A directory containing `results
 
 - `--baseline-run` uses the prior candidate as the baseline and calls only the new candidate. The old endpoint and its credentials are unnecessary.
 - `diff` compares two saved candidates using the newer command argument's configured thresholds. It sends no requests. The result has its own ID and both source IDs. Include `--include-values` if you intend to retain any originally saved outputs.
-- Both require matching project name, ordered dataset selection, rubric content, trial IDs and repeat count. The dataset fingerprint includes directly referenced custom grader source. Dependency versions, imported helper files, model weights and server state are outside that fingerprint. Record them separately for reproducibility.
+- Both require matching project name, ordered dataset selection, rubric content, trial IDs and repeat count. The dataset fingerprint includes directly referenced custom grader source and the configured [AI judge](judges.md) when used. Dependency versions, imported helper files, model weights and server state are outside that fingerprint. Record them separately for reproducibility.
 - A prior run with candidate execution errors is ineligible as a baseline. An ordinary failing score remains comparable.
 - The offline dashboard opens the latest run. Use **Run history** to select another, **Compare against** to preview a compatible saved candidate as baseline, and **Release checks** to inspect limits. **Import runs** reads local release JSON files into that tab. A preview changes no saved decision.
 
@@ -152,7 +152,7 @@ In a job with your repository checked out and Python 3.11+ installed, point the 
 
 ```yaml
 - name: Install RolloutBench
-  run: python -m pip install https://github.com/poshithNandyala/RolloutBench/releases/download/v0.3.0/rolloutbench-0.3.0-py3-none-any.whl
+  run: python -m pip install https://github.com/poshithNandyala/RolloutBench/releases/download/v0.4.0/rolloutbench-0.4.0-py3-none-any.whl
 - name: Compare releases
   run: rolloutbench run evaluation/bench.toml --out evidence
 - name: Summarize results on Linux
@@ -176,3 +176,7 @@ def test_release():
 ```
 
 The in-memory report includes responses. `report.to_dict()` and `report.write()` redact values by default. Use `compare_saved(previous, current)` on two report dictionaries for offline comparisons.
+
+## Larger releases
+
+Build a reviewed dataset from [traces](traces.md) and measure [judge agreement](judges.md) before running the suite. Split independent trials with [shard and merge](distributed.md). Check [staging performance](load.md), collect [team approvals](workspace.md) and try a [canary plan](canary.md) before connecting real deployment hooks.

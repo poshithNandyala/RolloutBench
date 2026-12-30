@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rolloutbench"
-version = "0.3.0"
+version = "0.4.0"
 description = "Compare models, prompts and AI agents on shared datasets with quality, latency, cost and retry checks."
 readme = "README.md"
 license = "MIT"
@@ -30,7 +30,7 @@ packages = ["rolloutbench", "rolloutbench.assets", "rolloutbench.assets.fonts", 
 
 [tool.setuptools.package-data]
 rolloutbench = ["py.typed"]
-"rolloutbench.assets" = ["*.js", "*.css"]
+"rolloutbench.assets" = ["*.js", "*.css", "*.html"]
 "rolloutbench.assets.fonts" = ["*.txt", "*.woff2"]
 "rolloutbench.assets.starter" = ["*.md", "*.toml", "*.jsonl"]
 

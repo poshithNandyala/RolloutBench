@@ -952,3 +952,29 @@ footer {
     font-size: 12px;
   }
 }
+.judge-evidence {
+  border: 1px solid #c8dfd7;
+  border-radius: 9px;
+  background: #f5fcf9;
+  margin: 9px 0 12px;
+  padding: 10px 15px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  color: #173f34;
+}
+.judge-evidence summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.judge-observation {
+  border-top: 1px solid #c8dfd7;
+  margin-top: 10px;
+  padding-top: 10px;
+}
+.judge-observation .muted {
+  display: block;
+  font-size: 12px;
+}
+.judge-observation p {
+  margin: 5px 0;
+}

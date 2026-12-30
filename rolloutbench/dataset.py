@@ -12,6 +12,7 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any, TypeGuard
 
+from .judge import Judge
 from .model import SuiteError, canonical, clone, diff
 
 Record = dict[str, Any]
@@ -27,6 +28,7 @@ _TYPES = {
     "min_length",
     "token_f1",
     "python",
+    "judge",
 }
 
 
@@ -37,6 +39,7 @@ class _LoadedCase(dict[str, Any]):
         super().__init__({"tags": [], "checks": [], **fields})
         self.graders: dict[tuple[str, str], Callable[..., Any]] = {}
         self.sources: dict[str, str] = {}
+        self.judge: Judge | None = None
 
 
 def _unique(pairs: list[tuple[str, Any]]) -> Record:
@@ -98,7 +101,10 @@ def _validate_rule(rule: Any) -> None:
         raise SuiteError("Unknown or missing check type")
     allowed = {"type", "path", "name", "weight"}
     allowed.update({"file", "function"} if kind == "python" else {"value"})
-    if kind in ("token_f1", "python"):
+    if kind == "judge":
+        allowed.remove("value")
+        allowed.update({"rubric", "reference"})
+    if kind in ("token_f1", "python", "judge"):
         allowed.add("threshold")
     if rule.keys() - allowed:
         raise SuiteError(f"Unexpected field on {kind} check")
@@ -117,6 +123,11 @@ def _validate_rule(rule: Any) -> None:
     threshold = rule.get("threshold", 1)
     if not _number(threshold) or not 0 < threshold <= 1:
         raise SuiteError("Check threshold must be in (0, 1]")
+    if kind == "judge":
+        rubric = rule.get("rubric")
+        if not isinstance(rubric, str) or not rubric.strip():
+            raise SuiteError("Judge requires a nonempty rubric")
+        return
     if kind == "python":
         file, fn = rule.get("file"), rule.get("function")
         if not _label(file) or Path(file).anchor or Path(file).suffix != ".py":
@@ -310,6 +321,44 @@ def _score(case: Record, rule: Record, got: Any) -> float:
     return float(want in got if kind == "contains" else want not in got)
 
 
+def bind_judge(cases: list[Record], model: Judge) -> None:
+    for case in cases:
+        if any(rule["type"] == "judge" for rule in case["checks"]):
+            if not isinstance(case, _LoadedCase):
+                raise SuiteError("Use load_cases to bind a judge")
+            case.judge = model
+            case.sources["<judge>"] = model.digest
+
+
+def grade_one(case: Record, output: Any, rule: Record, model: Judge | None = None) -> Record:
+    path = rule.get("path", "")
+    raw = output
+    if isinstance(raw, str) and (path or rule["type"] == "json_subset"):
+        try:
+            raw = _parse(raw)
+        except (ValueError, RecursionError):
+            raw = _MISSING
+    got = _select(raw, path)
+    extra = {}
+    if rule["type"] == "judge":
+        if model is None:
+            raise SuiteError("Configure a [judge] before grading judge checks")
+        if got is _MISSING:
+            score = 0.0
+        else:
+            extra = model.score(rule, case["input"], got)
+            score = extra.pop("score")
+    else:
+        score = _score(case, rule, got)
+    return {
+        "name": rule["name"],
+        "passed": score >= rule.get("threshold", 1.0),
+        "score": score,
+        "weight": float(rule.get("weight", 1.0)),
+        **extra,
+    }
+
+
 def grade(case: Record, output: Any) -> list[Record]:
     """Grade independently. Missing fields and malformed outputs fail their checks."""
     rules = _rules(case)
@@ -317,23 +366,5 @@ def grade(case: Record, output: Any) -> list[Record]:
         raw = clone(output)
     except SuiteError:
         raw = _MISSING
-    decoded = raw
-    if isinstance(raw, str) and any(r.get("path") or r["type"] == "json_subset" for r in rules):
-        try:
-            decoded = _parse(raw)
-        except (ValueError, RecursionError):
-            decoded = _MISSING
-    scores = []
-    for rule in rules:
-        path = rule.get("path", "")
-        root = decoded if path or rule["type"] == "json_subset" else raw
-        score = _score(case, rule, _select(root, path))
-        scores.append(
-            {
-                "name": rule["name"],
-                "passed": score >= rule.get("threshold", 1.0),
-                "score": score,
-                "weight": float(rule.get("weight", 1.0)),
-            }
-        )
-    return scores
+    model = case.judge if isinstance(case, _LoadedCase) else None
+    return [grade_one(case, raw, rule, model) for rule in rules]

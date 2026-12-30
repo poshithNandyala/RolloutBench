@@ -1,0 +1,2 @@
+{"id":"promise","output":{"action":"inform","reply":"Tomorrow is an estimate. The package could still arrive later."}}
+{"id":"pickup","output":{"action":"inform","reply":"Collect it at the library front desk."}}

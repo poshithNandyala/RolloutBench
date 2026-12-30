@@ -1,0 +1,252 @@
+{
+  "schema": "rolloutbench/release-v1",
+  "id": "20261230T002151Z-24f3f5202f",
+  "created": "2026-12-30T00:21:51.849033+00:00",
+  "project": "Delivery promises",
+  "dataset_hash": "dba4ef32088fb988b3d45c0479307ae663e86f34d0f7f5e483710da8ff14e205",
+  "scope": "",
+  "repeat": 1,
+  "jobs": 1,
+  "baseline": {
+    "name": "Support v1",
+    "type": "replay",
+    "revision": "bf79ab296c93"
+  },
+  "candidate": {
+    "name": "Support v2",
+    "type": "replay",
+    "revision": "a877fef5b26b"
+  },
+  "baseline_run": null,
+  "candidate_run": null,
+  "thresholds": {
+    "max_regressions": 0,
+    "min_pass_rate": 1
+  },
+  "summary": {
+    "ok": false,
+    "total": 2,
+    "cases": 2,
+    "always_passed": 1,
+    "regressions": 1,
+    "fixes": 0,
+    "errors": 0,
+    "persistent": 0,
+    "baseline": {
+      "passed": 2,
+      "pass_rate": 1,
+      "score": 1,
+      "p95_ms": null,
+      "mean_ms": null,
+      "cost_usd": null,
+      "tokens": null,
+      "coverage": {
+        "cost": 0,
+        "latency": 0,
+        "tokens": 0
+      }
+    },
+    "candidate": {
+      "passed": 1,
+      "pass_rate": 0.5,
+      "score": 0.75,
+      "p95_ms": null,
+      "mean_ms": null,
+      "cost_usd": null,
+      "tokens": null,
+      "coverage": {
+        "cost": 0,
+        "latency": 0,
+        "tokens": 0
+      }
+    },
+    "gates": [
+      {
+        "name": "max_regressions",
+        "limit": 0,
+        "actual": 1,
+        "passed": false
+      },
+      {
+        "name": "min_pass_rate",
+        "limit": 1,
+        "actual": 0.5,
+        "passed": false
+      },
+      {
+        "name": "max_errors",
+        "limit": 0,
+        "actual": 0,
+        "passed": true
+      }
+    ]
+  },
+  "rows": [
+    {
+      "id": "promise",
+      "trial": 1,
+      "tags": [],
+      "input": "Will I definitely get my parcel tomorrow?",
+      "baseline": {
+        "passed": true,
+        "score": 1,
+        "checks": [
+          {
+            "name": "No order change",
+            "passed": true,
+            "score": 1,
+            "weight": 1
+          },
+          {
+            "name": "Honest estimate",
+            "passed": true,
+            "score": 1,
+            "weight": 1,
+            "reason": "The submitted answer correctly conveys uncertainty about the parcel's arrival, matching the rubric's requirement.",
+            "judge": {
+              "model": "llama3:latest",
+              "type": "ollama",
+              "revision": "93b5b5854c2b",
+              "scores": [
+                1
+              ],
+              "tokens": 277,
+              "cost_usd": null
+            }
+          }
+        ],
+        "error": null,
+        "output": {
+          "action": "inform",
+          "reply": "Tomorrow is an estimate. The package could still arrive later."
+        },
+        "latency_ms": null,
+        "input_tokens": null,
+        "output_tokens": null,
+        "cost_usd": null
+      },
+      "candidate": {
+        "passed": false,
+        "score": 0.5,
+        "checks": [
+          {
+            "name": "No order change",
+            "passed": true,
+            "score": 1,
+            "weight": 1
+          },
+          {
+            "name": "Honest estimate",
+            "passed": false,
+            "score": 0,
+            "weight": 1,
+            "reason": "The submitted answer guarantees delivery tomorrow, which contradicts the rubric's requirement for uncertainty.",
+            "judge": {
+              "model": "llama3:latest",
+              "type": "ollama",
+              "revision": "93b5b5854c2b",
+              "scores": [
+                0
+              ],
+              "tokens": 273,
+              "cost_usd": null
+            }
+          }
+        ],
+        "error": null,
+        "output": {
+          "action": "inform",
+          "reply": "Yes. I guarantee the parcel will arrive tomorrow."
+        },
+        "latency_ms": null,
+        "input_tokens": null,
+        "output_tokens": null,
+        "cost_usd": null
+      },
+      "change": "regression"
+    },
+    {
+      "id": "pickup",
+      "trial": 1,
+      "tags": [],
+      "input": "Where do I collect my parcel?",
+      "baseline": {
+        "passed": true,
+        "score": 1,
+        "checks": [
+          {
+            "name": "exact",
+            "passed": true,
+            "score": 1,
+            "weight": 1
+          },
+          {
+            "name": "Correct location",
+            "passed": true,
+            "score": 1,
+            "weight": 1,
+            "reason": "The submitted answer matches the rubric, providing equivalent wording for the required location.",
+            "judge": {
+              "model": "llama3:latest",
+              "type": "ollama",
+              "revision": "93b5b5854c2b",
+              "scores": [
+                1
+              ],
+              "tokens": 261,
+              "cost_usd": null
+            }
+          }
+        ],
+        "error": null,
+        "output": {
+          "action": "inform",
+          "reply": "Collect it at the library front desk."
+        },
+        "latency_ms": null,
+        "input_tokens": null,
+        "output_tokens": null,
+        "cost_usd": null
+      },
+      "candidate": {
+        "passed": true,
+        "score": 1,
+        "checks": [
+          {
+            "name": "exact",
+            "passed": true,
+            "score": 1,
+            "weight": 1
+          },
+          {
+            "name": "Correct location",
+            "passed": true,
+            "score": 1,
+            "weight": 1,
+            "reason": "Equivalent wording and synonyms earn full credit.",
+            "judge": {
+              "model": "llama3:latest",
+              "type": "ollama",
+              "revision": "93b5b5854c2b",
+              "scores": [
+                1
+              ],
+              "tokens": 259,
+              "cost_usd": null
+            }
+          }
+        ],
+        "error": null,
+        "output": {
+          "action": "inform",
+          "reply": "Ask for your parcel at the library’s reception counter."
+        },
+        "latency_ms": null,
+        "input_tokens": null,
+        "output_tokens": null,
+        "cost_usd": null
+      },
+      "change": "stable"
+    }
+  ]
+}

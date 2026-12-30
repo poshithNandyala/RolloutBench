@@ -1,7 +1,21 @@
 // No dependencies or server. The report and local run history use the same viewer.
 (() => {
   type Kind = "stable" | "regression" | "persistent" | "fix" | "error";
-  type Check = { name: string; score: number; weight: number; passed: boolean };
+  type Check = {
+    name: string;
+    score: number;
+    weight: number;
+    passed: boolean;
+    reason?: string;
+    judge?: {
+      type: string;
+      model: string;
+      revision: string;
+      scores: number[];
+      tokens: number | null;
+      cost_usd: number | null;
+    };
+  };
   type Result = {
     passed: boolean;
     score: number;
@@ -287,6 +301,14 @@
         (c) =>
           typeof c.name === "string" &&
           finite(c.score) &&
+          (c.reason === undefined || typeof c.reason === "string") &&
+          (c.judge === undefined ||
+            (c.judge !== null &&
+              typeof c.judge.model === "string" &&
+              typeof c.judge.type === "string" &&
+              Array.isArray(c.judge.scores) &&
+              [1, 3, 5].includes(c.judge.scores.length) &&
+              c.judge.scores.every(finite))) &&
           typeof c.passed === "boolean",
       );
     const metrics = (m: Metrics) =>
@@ -545,6 +567,45 @@
         line.append(text);
       }
       section.append(line);
+      const judged = [a, b].map((side) =>
+        side.checks.find((c) => c.name === name),
+      );
+      if (judged.some((item) => item?.judge)) {
+        const evidence = element("details", "judge-evidence");
+        const tag = judged.find((c) => c?.judge)?.judge;
+        evidence.append(element("summary", "", "AI judge · " + tag?.model));
+        for (const [i, item] of judged.entries()) {
+          if (!item?.judge) continue;
+          const meta = item.judge;
+          const cell = div("judge-observation");
+          cell.append(
+            element("strong", "", i === 0 ? "Baseline" : "Candidate"),
+            span(
+              "muted",
+              meta.scores.map(pc).join(" / ") +
+                " · " +
+                meta.type +
+                " · " +
+                meta.revision,
+            ),
+          );
+          cell.append(
+            element(
+              "p",
+              "",
+              item.reason ??
+                "Reason withheld. Save with --include-values only for reviewed data.",
+            ),
+          );
+          const usage = [
+            meta.tokens !== null ? meta.tokens + " judge tokens" : "",
+            meta.cost_usd !== null ? "$" + meta.cost_usd + " judge cost" : "",
+          ].filter(Boolean);
+          if (usage.length) cell.append(span("muted", usage.join(" · ")));
+          evidence.append(cell);
+        }
+        section.append(evidence);
+      }
     }
     return section;
   }

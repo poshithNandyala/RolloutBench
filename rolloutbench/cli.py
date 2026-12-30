@@ -15,6 +15,12 @@ from .report import Report, passed, reasons
 from .runner import compare
 
 
+def _extensions() -> tuple[Any, ...]:
+    from . import canary, distributed, judge, load, onboarding, traces, workspace
+
+    return onboarding, distributed, traces, judge, load, canary, workspace
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="rolloutbench",
@@ -23,6 +29,8 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
     release_cli.register(commands)
+    for module in _extensions():
+        module.register(commands)
     init = commands.add_parser(
         "init", help="Create a small editable suite without overwriting a file"
     )
@@ -90,8 +98,13 @@ def _show(report: Report, path: Path) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    if not (sys.argv[1:] if argv is None else argv) and sys.stdin.isatty():
+        argv = ["create"]
     args = _parser().parse_args(argv)
     try:
+        for module in _extensions():
+            if args.command in module.COMMANDS:
+                return int(module.main(args))
         if args.command in release_cli.COMMANDS:
             return release_cli.dispatch(args)
         if args.command == "init":
@@ -146,6 +159,6 @@ def main(argv: list[str] | None = None) -> int:
     except SystemExit:
         print("rolloutbench: suite exited before completing", file=sys.stderr)
         return 2
-    except (SuiteError, OSError, TypeError) as exc:
+    except (SuiteError, OSError, TypeError, ValueError, OverflowError) as exc:
         print(f"rolloutbench: {exc}", file=sys.stderr)
         return 2

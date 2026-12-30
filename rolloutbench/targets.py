@@ -247,7 +247,7 @@ def _post(spec: Object, url: str, timeout: float) -> Adapter:
     return post
 
 
-def _chat(spec: Object, timeout: float) -> Adapter:
+def _chat(spec: Object, timeout: float, schema: Object | None = None) -> Adapter:
     local = spec["type"] == "ollama"
     model = _text(spec, "model")
     if local and model.lower().endswith((":cloud", "-cloud")):
@@ -272,11 +272,18 @@ def _chat(spec: Object, timeout: float) -> Adapter:
     if local:
         settings["options"] = options
         if parse_json:
-            settings["format"] = "json"
+            settings["format"] = schema or "json"
     else:
         settings.update(options)
         if parse_json:
-            settings["response_format"] = {"type": "json_object"}
+            settings["response_format"] = (
+                {
+                    "type": "json_schema",
+                    "json_schema": {"name": "assessment", "strict": True, "schema": schema},
+                }
+                if schema
+                else {"type": "json_object"}
+            )
 
     def chat(payload: Object) -> Object:
         content = payload["input"]
@@ -307,6 +314,8 @@ def _chat(spec: Object, timeout: float) -> Adapter:
                 if usage is None:
                     usage = {}
                 keys = ("prompt_tokens", "completion_tokens")
+            if message.get("refusal"):
+                raise TargetError("Model refused the request")
             text = message["content"]
             if not isinstance(text, str) or not isinstance(usage, dict):
                 raise TypeError
@@ -321,7 +330,7 @@ def _chat(spec: Object, timeout: float) -> Adapter:
     return chat
 
 
-def make_target(spec: Object, root: Path) -> Target:
+def make_target(spec: Object, root: Path, *, schema: Object | None = None) -> Target:
     """Compile a trusted target table relative to the suite's directory."""
     if not isinstance(spec, dict):
         raise SuiteError("Expected a target table")
@@ -350,7 +359,7 @@ def make_target(spec: Object, root: Path) -> Target:
     elif kind == "http":
         adapter = _post(spec, _text(spec, "url"), timeout)
     else:
-        adapter = _chat(spec, timeout)
+        adapter = _chat(spec, timeout, schema)
 
     def invoke(case_id: str, value: Any) -> Object:
         raw = adapter({"case_id": case_id, "input": clone(value), "prompt": prompt})

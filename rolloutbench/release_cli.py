@@ -10,6 +10,7 @@ from pathlib import Path
 
 from .approval import check_lock, create_lock
 from .journal import dashboard, history, resolve
+from .judge import usage
 from .model import State, SuiteError
 from .release import ReleaseReport, compare_saved, execute, gate_label, prepare
 
@@ -107,6 +108,11 @@ def _show(data: State) -> None:
 
 def _print_summary(report: ReleaseReport) -> None:
     _show(report.data)
+    meter = usage(report.data["rows"])
+    if meter["calls"]:
+        print(
+            f"  Judge evidence: {meter['calls']} valid votes | {meter['disagreements']} split scores | tokens {meter['tokens'] if meter['tokens'] is not None else 'unknown'} | USD {meter['cost_usd'] if meter['cost_usd'] is not None else 'unknown'} (separate from target costs)"
+        )
     for field, label in (
         ("score", "Quality"),
         ("p95_ms", "p95 ms"),
@@ -177,6 +183,11 @@ def main(args: argparse.Namespace) -> int:
                 f"{plan.candidate.info['type']} | concurrency {plan.jobs}",
                 flush=True,
             )
+            if plan.judge_calls:
+                print(
+                    f"  AI grading enabled | {plan.judge_label} | up to {plan.judge_calls} separate judge requests",
+                    flush=True,
+                )
             if args.dry_run:
                 print(f"Validated. Dataset {plan.dataset_hash[:12]}. No target calls.")
                 return 0

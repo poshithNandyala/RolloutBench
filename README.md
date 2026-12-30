@@ -15,7 +15,17 @@ Run both releases on the same inputs. RolloutBench shows exactly which cases got
 Use Python 3.11 or newer in a virtual environment. The offline starter needs no API key, model download or external service.
 
 ```sh
-python -m pip install https://github.com/poshithNandyala/RolloutBench/archive/refs/tags/v0.3.0.zip
+python -m pip install https://github.com/poshithNandyala/RolloutBench/archive/refs/tags/v0.4.0.zip
+rolloutbench create
+```
+
+Choose a connector in the terminal. The [setup guide](docs/onboarding.md) covers offline replay, Python, Node, HTTP, n8n, LangGraph, OpenAI Agents SDK, OpenAI-compatible chat, Ollama and AI grading. The wizard writes an editable project and prints the commands to run it. `rolloutbench doctor .` checks the setup offline. Prefer a single file? [Download the Python app](https://github.com/poshithNandyala/RolloutBench/releases/download/v0.4.0/rolloutbench.pyz) and run `python rolloutbench.pyz create`.
+
+### Reproduce the website demo
+
+Use a fresh directory for this separate 12-case example.
+
+```sh
 rolloutbench new evaluation
 rolloutbench run evaluation/bench.toml --include-values --open
 ```
@@ -26,9 +36,21 @@ rolloutbench run evaluation/bench.toml --include-values --open
 rolloutbench run evaluation/fixed.toml --include-values --open
 ```
 
-All 12 cases now pass. Use **Run history** and **Compare against** to compare any compatible saved candidates. The dashboard runs offline. Open `.runs/releases/dashboard.html` or download the [sample comparison](https://github.com/poshithNandyala/RolloutBench/releases/download/v0.3.0/release-dashboard.html).
+All 12 cases now pass. Use **Run history** and **Compare against** to compare any compatible saved candidates. The dashboard runs offline. Open `.runs/releases/dashboard.html` or download the [sample comparison](https://github.com/poshithNandyala/RolloutBench/releases/download/v0.4.0/release-dashboard.html).
 
 ![RolloutBench dashboard with the three support regressions, a scored rubric and side-by-side answers](docs/dashboard.png)
+
+## Can both answers be correct?
+
+Yes. Use a rule to check an action or amount, and an optional [AI judge](docs/judges.md) to grade meaning. Each version is scored separately against your rubric. In the [delivery example](examples/judge), “front desk” and “reception counter” both passed. Changing an estimate into a guarantee failed. [See the recorded verdicts](https://poshithnandyala.github.io/RolloutBench/#judge).
+
+```sh
+rolloutbench create review -t judge --model llama3:latest
+rolloutbench calibrate review/bench.toml --labels review/labels.jsonl
+rolloutbench run review/bench.toml --include-values --open
+```
+
+This example needs the chosen model installed in Ollama. You can also configure a hosted judge. Test agreement against held-out human labels and review false passes before trusting the model with release decisions.
 
 ## Test a real change
 
@@ -65,6 +87,16 @@ rolloutbench run evaluation/fixed.toml --lock evaluation/bench.lock.json --no-ht
 A locked run rejects a partial selection or a changed policy before calling a target. [Set separate rules for critical workflows](docs/releases.md#protect-critical-workflows), such as permissions or billing, so a good average cannot hide a failure there.
 
 To reproduce a large offline check, run `python scripts/scale_check.py --cases 100000` from a checkout. It verifies that a single injected error in the last row blocks the release. This measures synthetic replay and scoring. A production launch also needs application-specific load tests, monitoring, staged deployment and a rollback plan.
+
+## Go from a bug report to a rollout
+
+| Task | How to do it |
+| --- | --- |
+| Keep a production mistake from coming back | [Capture Python calls or import OTLP JSON](docs/traces.md), sanitize the example and approve the expected behavior. |
+| Run a larger evaluation | [Distribute trials across CI workers](docs/distributed.md) and require one complete, verified merge. |
+| Check staging performance | [Profile a bounded workload](docs/load.md) and inspect errors and tail latency. |
+| Require independent review | [Self-host a private workspace](docs/workspace.md) and gate the exact report on reviewer approval. |
+| Observe a gradual deployment | [Use canary hooks](docs/canary.md) to route, measure, promote or roll back through your own deployment system. |
 
 ## Test the effects of tool calls
 

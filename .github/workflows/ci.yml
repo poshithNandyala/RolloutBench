@@ -26,6 +26,14 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m pip install ".[dev]"
       - run: python -m pytest -q
+      - name: Exercise the portable installer and offline starter
+        run: |
+          python scripts/build_cli.py
+          python -I dist/rolloutbench.pyz create portable-eval --template replay
+          python -I dist/rolloutbench.pyz doctor portable-eval
+          python -I dist/rolloutbench.pyz run portable-eval/bench.toml --out portable-results
+          python -I dist/rolloutbench.pyz new bundled-demo
+          python -I dist/rolloutbench.pyz run bundled-demo/fixed.toml --out bundled-results
 
       - name: Lint, format and type checks
         if: runner.os == 'Linux'
@@ -61,6 +69,7 @@ jobs:
           python -m rolloutbench run sample/bench.toml --include-values || test "$?" = 1
           python -m rolloutbench run sample/fixed.toml --include-values
           node web/dashboard-check.cjs
+          node web/workspace-check.cjs
           python -m rolloutbench run examples/releases/code.toml
       - name: Test the wheel in an empty environment outside the checkout
         if: runner.os == 'Linux'
@@ -70,6 +79,9 @@ jobs:
           . "$RUNNER_TEMP/smoke/bin/activate"
           python -m pip install --no-index dist/*.whl
           cd "$RUNNER_TEMP"
+          rolloutbench create eval --template judge
+          rolloutbench calibrate eval/bench.toml --labels eval/labels.jsonl --dry-run
+          rolloutbench run eval/smoke.toml --out smoke-report
           rolloutbench demo --fixed --out evidence
           rolloutbench new starter
           rolloutbench run starter/fixed.toml --out releases

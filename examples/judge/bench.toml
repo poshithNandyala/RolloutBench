@@ -1,0 +1,28 @@
+# Model judges are explicitly enabled. These two targets are recorded responses.
+project = "Delivery promises"
+dataset = "cases.jsonl"
+
+[baseline]
+type = "replay"
+path = "before.jsonl"
+name = "Support v1"
+
+[candidate]
+type = "replay"
+path = "after.jsonl"
+name = "Support v2"
+
+[judge]
+type = "ollama"
+model = "llama3:latest"
+temperature = 0
+seed = 7
+num_gpu = 0
+num_ctx = 2048
+num_predict = 160
+samples = 1
+max_calls = 8
+
+[gates]
+max_regressions = 0
+min_pass_rate = 1.0

@@ -5,6 +5,8 @@ only the case ID, input and configured prompt. For chat APIs, only the prompt
 and input become messages. Keep the dataset and graders fixed when changing a
 model or prompt so you can interpret the difference.
 
+Use `rolloutbench create` for [ready-to-edit connectors](onboarding.md), including n8n, LangGraph and the OpenAI Agents SDK. Run `rolloutbench doctor .` before sending requests. Async Python adapters run in a new event loop for each call. Create and close network clients inside that call.
+
 From a checkout, try the [Python versus Node example](../examples/releases/code.toml).
 It uses synthetic data and requires Node on your PATH. The first command loads
 the project. The second runs both implementations.

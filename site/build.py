@@ -29,10 +29,17 @@ WHEEL = (
 )
 SECTIONS = [
     ("", "Get started", SITE / "start.md"),
+    ("onboarding", "Choose a starter", ROOT / "docs/onboarding.md"),
     ("releases", "Release checks", ROOT / "docs/releases.md"),
     ("targets", "Connect a target", ROOT / "docs/targets.md"),
     ("datasets", "Datasets and scoring", ROOT / "docs/datasets.md"),
+    ("judges", "AI judges", ROOT / "docs/judges.md"),
     ("examples", "Release examples", ROOT / "docs/release-examples.md"),
+    ("traces", "Capture and replay", ROOT / "docs/traces.md"),
+    ("distributed", "Distributed runs", ROOT / "docs/distributed.md"),
+    ("load", "Staging load tests", ROOT / "docs/load.md"),
+    ("workspace", "Team review", ROOT / "docs/workspace.md"),
+    ("canary", "Canary and rollback", ROOT / "docs/canary.md"),
     ("guide", "Test your agent", ROOT / "docs/guide.md"),
     ("sqlite", "SQLite outbox", SITE / "sqlite.md"),
     ("ollama", "Local LLM", ROOT / "docs/ollama.md"),
@@ -122,7 +129,13 @@ def build_reports(out):
                 "passed": receipt["status"] == "pass",
             }
         )
-    return {"releases": runs, "receipts": receipts}
+    # A reviewed synthetic fixture from a local Llama 3 run. Site builds never call models.
+    judged = journal.read_run(SITE / "evidence/delivery.json")
+    if [r["change"] for r in judged["rows"]] != ["regression", "stable"]:
+        raise ValueError("Check the recorded judge example.")
+    (dashboard / "judge").mkdir()
+    (dashboard / "judge/index.html").write_text(journal._dashboard([judged]), encoding="utf8")
+    return {"releases": runs, "receipts": receipts, "judged": judged["rows"]}
 
 
 def doc_link(href: str, root: str) -> str:
@@ -150,6 +163,9 @@ def docs(out):
         root = "../" if slug else "./"
         text = source.read_text(encoding="utf8")
         text = text.replace("{{install}}", INSTALL).replace("{{wheel}}", WHEEL)
+        text = text.replace(
+            "{{portable}}", f"{REPO}/releases/download/v{__version__}/rolloutbench.pyz"
+        )
         md = markdown.Markdown(
             extensions=["tables", "fenced_code", "codehilite", "toc"],
             extension_configs={"codehilite": {"guess_lang": False}, "toc": {"toc_depth": "2-3"}},
@@ -171,8 +187,13 @@ def docs(out):
         ).replace("</table>", "</table></div>")
         nav = []
         for name, link_title, _ in SECTIONS:
-            if name in {"releases", "guide"}:
-                label = "Releases" if name == "releases" else "Tool testing"
+            groups = {
+                "releases": "Evaluation",
+                "traces": "Release workflow",
+                "guide": "Tool testing",
+            }
+            if name in groups:
+                label = groups[name]
                 nav.append(f'<span class="doc-group">{label}</span>')
             current = ' aria-current="page"' if name == slug else ""
             href = root + (name + "/" if name else "")

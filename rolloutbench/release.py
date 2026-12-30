@@ -16,7 +16,8 @@ from itertools import islice, product
 from pathlib import Path
 from typing import Any
 
-from .dataset import _parse, fingerprint, grade, load_cases
+from .dataset import _parse, bind_judge, fingerprint, grade, load_cases
+from .judge import Judge, JudgeError, validate_grade
 from .metrics import classify, number, summarize, validate_gates
 from .model import State, SuiteError, canonical, clone
 from .targets import TargetError, make_target
@@ -54,6 +55,9 @@ class ReleaseReport:
             public = {k: v for k, v in row.items() if k not in ("input", "expected")}
             for side in ("baseline", "candidate"):
                 public[side] = {k: v for k, v in row[side].items() if k != "output"}
+                public[side]["checks"] = [
+                    {k: v for k, v in c.items() if k != "reason"} for c in row[side]["checks"]
+                ]
             return public
 
         return {**self.data, "rows": [redact(row) for row in self.data["rows"]]}
@@ -171,7 +175,20 @@ def _observe(side: _Side, case: State) -> State:
             "cost_usd": None,
             "latency_ms": None,
         }
-    checks = grade(case, clone(output))
+    try:
+        checks = grade(case, clone(output))
+    except JudgeError as exc:
+        return {
+            "passed": False,
+            "score": 0.0,
+            "checks": [],
+            "error": str(exc),
+            "output": output,
+            "latency_ms": raw.get("latency_ms") if replay else elapsed,
+            "input_tokens": raw.get("input_tokens"),
+            "output_tokens": raw.get("output_tokens"),
+            "cost_usd": raw.get("cost_usd"),
+        }
     score = _weighted_score(checks)
     return {
         "passed": all(c["passed"] for c in checks),
@@ -198,6 +215,8 @@ class Plan:
     repeat: int
     jobs: int
     scope: str
+    judge_calls: int = 0
+    judge_label: str = ""
 
 
 def _count(value: Any, field: str, ceiling: int) -> int:
@@ -229,6 +248,7 @@ def prepare(
         "gates",
         "repeat",
         "jobs",
+        "judge",
     }
     if extras:
         raise SuiteError(f"Unknown project option {sorted(extras)[0]}")
@@ -245,6 +265,18 @@ def prepare(
     ]
     if not cases:
         raise SuiteError("No cases match the selection")
+    judge_calls = 0
+    judge_label = ""
+    count = sum(r["type"] == "judge" for case in cases for r in case["checks"])
+    if count:
+        judge = Judge(config.get("judge"), root)
+        judge_label = f"{judge.provider} / {judge.model}"
+        bind_judge(cases, judge)
+        judge_calls = judge.budget(count * repeat * (2 if baseline_run is None else 1))
+    elif "judge" in config and not any(
+        r["type"] == "judge" for case in all_cases for r in case["checks"]
+    ):
+        raise SuiteError("A [judge] is configured but the dataset has no judge checks")
     dataset_hash = fingerprint(cases)
     scope = " · ".join(
         x for x in [f"case {only}" if only else "", f"tag {tag}" if tag else ""] if x
@@ -268,6 +300,8 @@ def prepare(
         repeat,
         jobs,
         scope,
+        judge_calls,
+        judge_label,
     )
 
 
@@ -285,6 +319,7 @@ def _validate_result(side: State) -> None:
         raise ValueError
     for check in checks:
         _required(check["name"], "check name")
+        validate_grade(check)
         if (
             type(check["passed"]) is not bool
             or not number(check["score"])
@@ -394,6 +429,39 @@ def compare_saved(previous: State, current: State) -> ReleaseReport:
     return _report(clone(metadata), rows, clone(current["thresholds"]))
 
 
+def _run_pair(
+    plan: Plan,
+    index: int,
+    case: State,
+    trial: int,
+    saved: dict[tuple[str, int], State] | None = None,
+) -> State:
+    key = case["id"]
+    # Alternate execution order across trials to reduce first-call bias.
+    if plan.baseline is None:
+        assert saved is not None
+        left = clone(saved[key, trial])
+        right = _observe(plan.candidate, case)
+    elif index % 2:
+        right = _observe(plan.candidate, case)
+        left = _observe(plan.baseline, case)
+    else:
+        left = _observe(plan.baseline, case)
+        right = _observe(plan.candidate, case)
+    row = {
+        "id": key,
+        "trial": trial,
+        "tags": case.get("tags", []),
+        "input": case["input"],
+        "baseline": left,
+        "candidate": right,
+        "change": classify(left, right),
+    }
+    if "expected" in case:
+        row["expected"] = case["expected"]
+    return row
+
+
 def execute(plan: Plan) -> ReleaseReport:
     pairs = product(plan.cases, range(1, plan.repeat + 1))
     saved = {}
@@ -408,29 +476,7 @@ def execute(plan: Plan) -> ReleaseReport:
 
     def pair(indexed: tuple[int, tuple[State, int]]) -> State:
         index, (case, trial) = indexed
-        key = case["id"]
-        # Alternate execution order across trials to reduce first-call bias.
-        if plan.baseline is None:
-            left = clone(saved[key, trial])
-            right = _observe(plan.candidate, case)
-        elif index % 2:
-            right = _observe(plan.candidate, case)
-            left = _observe(plan.baseline, case)
-        else:
-            left = _observe(plan.baseline, case)
-            right = _observe(plan.candidate, case)
-        row = {
-            "id": key,
-            "trial": trial,
-            "tags": case.get("tags", []),
-            "input": case["input"],
-            "baseline": left,
-            "candidate": right,
-            "change": classify(left, right),
-        }
-        if "expected" in case:
-            row["expected"] = case["expected"]
-        return row
+        return _run_pair(plan, index, case, trial, saved)
 
     if plan.jobs == 1:
         rows = list(map(pair, enumerate(pairs)))

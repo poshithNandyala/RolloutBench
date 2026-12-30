@@ -174,6 +174,27 @@ async function check() {
         reuse ? "./reports/fixed/" : "./reports/regression/",
       );
     }
+    await find('[data-grade="0"]').click();
+    assert.match(
+      await find("#judge-reason").innerText(),
+      /guarantees delivery/,
+    );
+    assert.equal(await find("#judgements .rejected").count(), 1);
+    await find('[data-grade="1"]').click();
+    assert.equal(await find("#judgements .accepted").count(), 2);
+    for (const choice of ["n8n", "openai-agents", "judge-api", "replay"]) {
+      await find("#starter").selectOption(choice);
+      await find("#quickstart .copy").nth(1).click();
+      assert.equal(
+        await page.evaluate(() => window.copied),
+        "rolloutbench create evaluation -t " +
+          (choice === "judge-api" ? "judge --judge-provider openai" : choice),
+      );
+      assert.match(
+        await find("#sample-command").innerText(),
+        choice === "replay" ? /bench\.toml/ : /smoke\.toml/,
+      );
+    }
     await find(".steps .copy").first().click();
     const cmd = await page.evaluate(() => window.copied);
     assert.match(
@@ -224,6 +245,13 @@ async function check() {
     for (const url of [
       "",
       "docs/",
+      "docs/onboarding/",
+      "docs/judges/",
+      "docs/traces/",
+      "docs/distributed/",
+      "docs/load/",
+      "docs/workspace/",
+      "docs/canary/",
       "docs/releases/",
       "docs/targets/",
       "docs/datasets/",
@@ -266,6 +294,11 @@ async function check() {
       }
       await fits(390);
     }
+    await open("dashboard/judge/");
+    ids.set(page.url(), []);
+    assert.equal(await find(".trial").count(), 2);
+    assert.match(await find("body").innerText(), /llama3:latest/);
+    await fits(390);
     await open("dashboard/");
     ids.set(page.url(), []);
     assert.equal(await find(".trial").count(), 12);
