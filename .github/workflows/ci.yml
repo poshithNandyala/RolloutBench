@@ -29,9 +29,10 @@ jobs:
       - name: Exercise the portable installer and offline starter
         run: |
           python scripts/build_cli.py
+          python -I dist/rolloutbench.pyz start --no-open --out preview
           python -I dist/rolloutbench.pyz create portable-eval --template replay
           python -I dist/rolloutbench.pyz doctor portable-eval
-          python -I dist/rolloutbench.pyz run portable-eval/bench.toml --out portable-results
+          python -I dist/rolloutbench.pyz run portable-eval --out portable-results --json
           python -I dist/rolloutbench.pyz new bundled-demo
           python -I dist/rolloutbench.pyz run bundled-demo/fixed.toml --out bundled-results
 
@@ -79,6 +80,7 @@ jobs:
           . "$RUNNER_TEMP/smoke/bin/activate"
           python -m pip install --no-index dist/*.whl
           cd "$RUNNER_TEMP"
+          rolloutbench start --no-open
           rolloutbench create eval --template judge
           rolloutbench calibrate eval/bench.toml --labels eval/labels.jsonl --dry-run
           rolloutbench run eval/smoke.toml --out smoke-report

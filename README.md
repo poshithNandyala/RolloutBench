@@ -15,15 +15,29 @@ Run both releases on the same inputs. RolloutBench shows exactly which cases got
 Use Python 3.11 or newer in a virtual environment. The offline starter needs no API key, model download or external service.
 
 ```sh
-python -m pip install https://github.com/poshithNandyala/RolloutBench/archive/refs/tags/v0.4.0.zip
-rolloutbench create
+python -m pip install https://github.com/poshithNandyala/RolloutBench/archive/refs/tags/v0.5.0.zip
+rolloutbench start
 ```
 
-Choose a connector in the terminal. The [setup guide](docs/onboarding.md) covers offline replay, Python, Node, HTTP, n8n, LangGraph, OpenAI Agents SDK, OpenAI-compatible chat, Ollama and AI grading. The wizard writes an editable project and prints the commands to run it. `rolloutbench doctor .` checks the setup offline. Prefer a single file? [Download the Python app](https://poshithnandyala.github.io/RolloutBench/downloads/v0.4.0/rolloutbench.pyz) and run `python rolloutbench.pyz create`.
+The local dashboard opens on a faster agent that introduced three regressions. The fixed agent passes all 12 tests. Pick **Run history** to inspect both runs. The walkthrough uses bundled recordings and keeps your own history separate. For a portable copy, [download the Python app](https://poshithnandyala.github.io/RolloutBench/downloads/v0.5.0/rolloutbench.pyz) and run `python rolloutbench.pyz start`.
 
-### Reproduce the website demo
+### Connect your own agent
 
-Use a fresh directory for this separate 12-case example.
+[Preview and download a starter](https://poshithnandyala.github.io/RolloutBench/#quickstart) or run `rolloutbench create` to choose one in your terminal. The command below creates the Python starter and opens its offline sample.
+
+```sh
+rolloutbench create evaluation -t python --open
+rolloutbench doctor evaluation
+rolloutbench run evaluation
+```
+
+Use `rolloutbench run evaluation --json --no-html` to pipe a redacted report into other tools. A passing comparison exits 0, a blocked comparison exits 1, and a configuration error exits 2.
+
+The [setup guide](docs/onboarding.md) covers Python, Node, HTTP, n8n, LangGraph, OpenAI Agents SDK, OpenAI-compatible chat, Ollama, AI grading and offline replay. Each template includes editable tests and a matching adapter.
+
+### Edit the website example
+
+To change the 12 support cases yourself, run the following commands in a fresh directory.
 
 ```sh
 rolloutbench new evaluation
@@ -36,7 +50,7 @@ rolloutbench run evaluation/bench.toml --include-values --open
 rolloutbench run evaluation/fixed.toml --include-values --open
 ```
 
-All 12 cases now pass. Use **Run history** and **Compare against** to compare any compatible saved candidates. The dashboard runs offline. Open `.runs/releases/dashboard.html` or download the [sample comparison](https://github.com/poshithNandyala/RolloutBench/releases/download/v0.4.0/release-dashboard.html).
+All 12 cases now pass. Use **Run history** and **Compare against** to compare any compatible saved candidates. The dashboard runs offline. Open `.runs/releases/dashboard.html` or download the [sample comparison](https://github.com/poshithNandyala/RolloutBench/releases/download/v0.5.0/release-dashboard.html).
 
 ![RolloutBench dashboard with the three support regressions, a scored rubric and side-by-side answers](docs/dashboard.png)
 

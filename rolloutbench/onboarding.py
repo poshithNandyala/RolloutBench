@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import argparse
-import os
 import re
-import shlex
 import sys
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -13,6 +11,9 @@ from urllib.parse import urlsplit
 from ._doctor import Doctor
 from ._starters import STARTERS, project_files, steps
 from .model import SuiteError
+from .terminal import accent as _accent
+from .terminal import invocation, open_local
+from .terminal import quote as _quote
 
 COMMANDS = {"create", "doctor"}
 
@@ -33,6 +34,11 @@ def register(commands: argparse._SubParsersAction) -> None:
         "-y", "--yes", "--no-input", action="store_true", help="Accept defaults without prompting"
     )
     create.add_argument("--list", action="store_true", help="List templates and exit")
+    create.add_argument(
+        "--open",
+        action="store_true",
+        help="Run only the generated offline sample and open its local report",
+    )
     create.add_argument("--model", help="Model ID for a model or SDK template")
     create.add_argument(
         "--judge-provider",
@@ -49,12 +55,6 @@ def register(commands: argparse._SubParsersAction) -> None:
     )
     doctor.add_argument("path", nargs="?", type=Path, help="Project directory or TOML path")
     doctor.add_argument("--json", action="store_true", help="Print a machine-readable summary")
-
-
-def _accent(text: str) -> str:
-    if sys.stdout.isatty() and "NO_COLOR" not in os.environ and os.getenv("TERM") != "dumb":
-        return f"\033[1;36m{text}\033[0m"
-    return text
 
 
 def _menu(*, numbered: bool) -> None:
@@ -161,13 +161,11 @@ def _project(args: argparse.Namespace) -> tuple[Path, str, str, str, str]:
     return destination, slug, model, url, provider
 
 
-def _quote(path: Path) -> str:
-    if os.name == "nt":
-        return "'" + str(path).replace("'", "''") + "'"
-    return shlex.quote(str(path))
-
-
 def _create(args: argparse.Namespace) -> int:
+    if args.open and (args.list or args.dry_run):
+        raise SuiteError(
+            "Choose --open to run a new offline sample, or --dry-run or --list for a preview."
+        )
     if args.list:
         print(_accent("RolloutBench templates") + "\n")
         _menu(numbered=False)
@@ -185,16 +183,29 @@ def _create(args: argparse.Namespace) -> int:
     for filename, content in files.items():
         with (destination / filename).open("x", encoding="utf-8", newline="\n") as output:
             output.write(content)
-    print(f"\n{_accent('Created')}  {starter.label}  /  {len(files)} files")
+    print(f"\n{_accent('Created')}  {starter.label}  /  {len(files)} files in {destination}")
     print("  No dependencies installed or network requests sent.")
-    command = "rolloutbench"
-    if Path(sys.argv[0]).suffix.lower() == ".pyz":
-        command = "python " + _quote(Path(sys.argv[0]).resolve())
-    print("\n" + _accent("Try it offline") + "\n")
+    command = invocation()
+    sample = "bench.toml" if slug == "replay" else "smoke.toml"
+    if args.open:
+        from .release import evaluate
+
+        report = evaluate(destination / sample)
+        saved = report.write(destination / ".runs" / "samples", include_values=True)
+        summary = report.summary
+        state = _accent("PASS" if report.ok else "BLOCK", 32 if report.ok else 31)
+        print(
+            f"  {state}  Offline sample   {summary['candidate']['passed']}/{summary['total']} passed"
+        )
+        print(f"  Report  {saved}")
+        open_local(saved)
+        if not report.ok:
+            return 1
+    print("\n" + _accent("Your next steps" if args.open else "Try it offline") + "\n")
     if destination != Path("."):
         print(f"  cd {_quote(destination)}")
-    sample = "bench.toml" if slug == "replay" else "smoke.toml"
-    print(f"  {command} run {sample} --include-values --open")
+    if not args.open:
+        print(f"  {command} run {sample} --include-values --open")
     if slug == "replay":
         print("\n" + _accent("See a release get blocked") + "\n")
         print(f"  {command} run regression.toml --include-values --open")
@@ -204,8 +215,8 @@ def _create(args: argparse.Namespace) -> int:
         print("  " + item.replace("rolloutbench calibrate", command + " calibrate"))
     if slug != "replay":
         print(f"\n  {command} doctor .")
-        print(f"  {command} run bench.toml --dry-run")
-        print(f"  {command} run bench.toml --open")
+        print(f"  {command} run --dry-run")
+        print(f"  {command} run --open")
     print("\n  Edit cases.jsonl to change the tests. See README.md for the next steps.")
     return 0
 

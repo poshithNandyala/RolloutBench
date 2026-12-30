@@ -17,4 +17,4 @@ __all__ = [
     "evaluate",
     "compare_saved",
 ]
-__version__ = "0.4.0"
+__version__ = "0.5.0"

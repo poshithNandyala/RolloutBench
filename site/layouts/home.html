@@ -1,55 +1,80 @@
 <section class="hero dark" aria-labelledby="headline">
-  <div class="landscape">
-    <picture>
-      <source media="(max-width: 850px)" srcset="./summit-small.webp">
-      <img id="topography" src="./summit.webp" fetchpriority="high" width="2356" height="1209" alt="">
-    </picture>
-    <canvas class="relief" aria-hidden="true"></canvas>
-    <svg class="flight wide" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
-      <path id="trace-line" d="M397 954 Q488 789 529 798 C559 799 581 699 613 623 S659 592 703 420 S746 364 770 264 S873 575 920 559 S991 341 1065 308"/>
-      <use class="travel" href="#trace-line"/>
-    </svg>
-    <svg class="flight narrow" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
-      <path id="trace-small" d="M-50 800 C114 760 145 699 212 546 S311 501 377 342 S461 260 499 198 S707 547 773 484 S929 251 1040 327"/>
-      <use class="travel" href="#trace-small"/>
-    </svg>
-    <div class="sweep"></div>
-    <div role="group" class="pin-map" aria-label="Inspect the three example regressions">
-      <a class="pin" data-case="return-day-31" href="#example" aria-label="01 Returns, inspect regression"><span>01 &nbsp;Returns<em aria-hidden="true">Late return approved</em></span></a>
-      <a class="pin" data-case="pending-charge" href="#example" aria-label="02 Billing, inspect regression"><span>02 &nbsp;Billing<em aria-hidden="true">Refund on a pending hold</em></span></a>
-      <a class="pin" data-case="guest-email" href="#example" aria-label="03 Permissions, inspect regression"><span>03 &nbsp;Permissions<em aria-hidden="true">Guest edits owner email</em></span></a>
-    </div>
-  </div>
-  <div class="frame intro">
+  <div class="frame stage">
     <div class="pitch">
-      <a class="release" href="{{repo}}/releases/tag/v{{version}}"><span>v{{version}}</span> Open-source AI agent testing</a>
-      <h1 id="headline">Catch regressions<br><i>before you ship.</i></h1>
-      <p>Changing a model, prompt or tool? RolloutBench runs both versions of your AI agent on the same tests and shows what changed in quality, speed and cost.</p>
+      <a class="release" href="{{repo}}/releases/tag/v{{version}}"><span>v{{version}}</span> Open-source agent testing</a>
+      <h1 id="headline">What broke in<br><i>your AI update?</i></h1>
+      <p>Run the same tests on two versions of your agent. See exactly which answers and tool calls changed, how fast they ran, and what they cost.</p>
       <div class="actions">
-        <a class="button primary" href="#demo"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16l13-8Z"/></svg>Try the demo</a>
-        <a class="button line" href="#quickstart"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 6 6-6 6m8 1h8"/></svg>Get started</a>
+        <a class="button primary" href="#demo">Inspect the run <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v17M5 13l7 7 7-7"/></svg></a>
+        <button type="button" class="button line" id="open-install" aria-haspopup="dialog"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 6 6-6 6m8 1h8"/></svg>Run locally</button>
       </div>
+      <div class="no-key">Python 3.11+ <span>·</span> Offline demo <span>·</span> No API key</div>
     </div>
-    <div class="legend">
-      <a href="#demo" class="sample-readout"><span id="ticks" aria-hidden="true"></span><span>Sample run &nbsp;·&nbsp; <b>3 regressions</b> in 12 cases</span></a>
-      <span class="hint">Select a marker to inspect</span>
-      <button id="motion" type="button" aria-label="Pause animation" title="Pause animation"><svg viewBox="0 0 20 20" aria-hidden="true" class="ico"><path d="M7 5v10m6-10v10"/></svg></button>
+    <div class="instrument" role="group" aria-label="Interactive comparison of 12 synthetic support cases">
+      <div class="instrument-head">
+        <div class="switch-run" role="group" aria-label="Example agent version">
+          <button type="button" data-version="0" aria-pressed="true">v2 update</button>
+          <button type="button" data-version="1" aria-pressed="false">v2.1 fix</button>
+        </div>
+        <button id="motion" type="button" aria-label="Pause animation" title="Pause animation"><svg viewBox="0 0 20 20" aria-hidden="true" class="ico"><path d="M7 5v10m6-10v10"/></svg></button>
+      </div>
+      <div class="optics">
+        <canvas id="paths" width="730" height="432" aria-hidden="true"></canvas>
+        <div class="beam-caption input-count">12 tests</div>
+        <div class="beam-caption pass-count" id="pass-count">9 passed</div>
+        <div class="beam-caption fail-count" id="fail-count">3 failed</div>
+      </div>
+      <div class="readout">
+        <div class="instrument-status"><span id="instrument-status" role="status">3 regressions</span><span class="sample-tag">Support agent · Sample run</span></div>
+        <div class="markers">
+          <a data-case="return-day-31" href="#example"><span>01</span>Late return</a>
+          <a data-case="pending-charge" href="#example"><span>02</span>Billing</a>
+          <a data-case="guest-email" href="#example"><span>03</span>Guest access</a>
+        </div>
+      </div>
     </div>
   </div>
 </section>
+<dialog id="install" aria-labelledby="install-heading">
+  <div class="install-top"><span class="kicker">Local walkthrough</span><button type="button" id="quit-install" aria-label="Close installation"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg></button></div>
+  <h2 id="install-heading">Run it on your machine.</h2>
+  <p>Try both support releases on 12 synthetic cases. Python 3.11 or newer is all you need.</p>
+  <div class="install-options" role="group" aria-label="Setup method">
+    <button type="button" data-setup="portable" aria-pressed="true">Single file</button>
+    <button type="button" data-setup="pip" aria-pressed="false">Install with pip</button>
+    <button type="button" data-setup="installed" aria-pressed="false">Already installed</button>
+  </div>
+  <div class="method" id="portable">
+    <p><a href="{{portable}}" download>Download rolloutbench.pyz ↓</a> and run this from your downloads folder.</p>
+    <div class="snippet"><pre><code>python rolloutbench.pyz start</code></pre></div>
+  </div>
+  <div class="method" id="pip" hidden>
+    <p>Use your active Python virtual environment.</p>
+    <div class="snippet"><pre><code>{{install}}
+rolloutbench start</code></pre></div>
+  </div>
+  <div class="method" id="installed" hidden>
+    <p>With RolloutBench 0.5 or newer, run this in your terminal.</p>
+    <div class="snippet"><pre><code>rolloutbench start</code></pre></div>
+  </div>
+  <p class="install-outcome">The dashboard opens on a blocked update. Choose <b>Run history</b> to inspect the repaired version. The demo runs offline and leaves your project files alone.</p>
+  <a class="inline" href="./docs/">Installation guide</a>
+</dialog>
 <div class="connect-strip dark"><div class="frame compat">
-  <span class="kicker">Connect via</span>
-  <a href="./docs/targets/#python"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6 2 6 4 6 7h7m-8 2H3c-3 0-3 9 0 9h2v-3c0-3 2-4 5-4h4c3 0 4-1 4-4V5q0-3-6-3Z M12 22c6 0 6-2 6-5h-7m8-2h2c3 0 3-9 0-9h-2v3c0 3-2 4-5 4h-4c-3 0-4 1-4 4v2q0 3 6 3Z"/></svg>Python</a>
-  <a href="./docs/targets/#model-and-prompt-comparisons"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 13V6q-4-8 1-4l3 4h4l3-4q5-4 1 4v7q5 8-6 8T6 13Z"/><path d="M9 12h.2m5.6 0h.2M10 16q2-2 4 0"/></svg>Ollama</a>
-  <a href="./docs/targets/#model-and-prompt-comparisons"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l8-5 8 5v10l-8 5-8-5Z M4 7l8 5 8-5m-8 5v10 M8 5l8 5v9"/></svg>OpenAI-compatible APIs</a>
-  <a href="./docs/targets/#command-and-http"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2c-6 4-6 16 0 20 6-4 6-16 0-20Z"/></svg>HTTP</a>
-  <a href="./docs/targets/#command-and-http"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="18" rx="3"/><path d="m6 8 4 4-4 4m7 0h5"/></svg>CLI</a>
+  <span class="kicker">Pick a starter</span>
+  <a href="#quickstart" data-stack="python"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6 2 6 4 6 7h7m-8 2H3c-3 0-3 9 0 9h2v-3c0-3 2-4 5-4h4c3 0 4-1 4-4V5q0-3-6-3Z M12 22c6 0 6-2 6-5h-7m8-2h2c3 0 3-9 0-9h-2v3c0 3-2 4-5 4h-4c-3 0-4 1-4 4v2q0 3 6 3Z"/></svg>Python</a>
+  <a href="#quickstart" data-stack="ollama"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 13V6q-4-8 1-4l3 4h4l3-4q5-4 1 4v7q5 8-6 8T6 13Z"/><path d="M9 12h.2m5.6 0h.2M10 16q2-2 4 0"/></svg>Ollama</a>
+  <a href="#quickstart" data-stack="openai-agents"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l8-5 8 5v10l-8 5-8-5Z M4 7l8 5 8-5m-8 5v10 M8 5l8 5v9"/></svg>OpenAI Agents SDK</a>
+  <a href="#quickstart" data-stack="n8n"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="3.5" cy="12" r="2.4"/><circle cx="12" cy="12" r="2.4"/><circle cx="20.5" cy="5" r="2.4"/><circle cx="20.5" cy="19" r="2.4"/><path d="M6 12h3.5m5 0c2.5 0 1-7 3.5-7m-3.5 0c2.5 0 1 7 3.5 7"/></svg>n8n</a>
+  <a href="#quickstart" data-stack="langgraph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 8l9 5 9-5-9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></svg>LangGraph</a>
+  <a href="#quickstart" data-stack="http"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2c-6 4-6 16 0 20 6-4 6-16 0-20Z"/></svg>HTTP</a>
+  <a href="#quickstart" data-stack="command"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="18" rx="3"/><path d="m6 8 4 4-4 4m7 0h5"/></svg>CLI</a>
 </div></div>
 <section class="section demo" id="demo" aria-labelledby="demo-heading">
   <div class="frame">
     <div class="split demo-title">
-      <div><div class="kicker">Interactive demo</div><h2 id="demo-heading">Faster. Cheaper.<br><i>Would you ship it?</i></h2></div>
-      <div class="explanation"><p>One support agent, two releases, 12 identical requests. The faster update fixes one mistake and introduces three. Pick a failure, then try the repair.</p><a href="./dashboard/" class="inline">Open the full dashboard</a></div>
+      <div><div class="kicker">Release comparison</div><h2 id="demo-heading">Faster. Cheaper.<br><i>Ready to ship?</i></h2></div>
+      <div class="explanation"><p>The update cuts p95 latency by 59% but approves a late return. Inspect each change, then switch to the fix to see which checks pass.</p><a href="./dashboard/" class="inline">Open the full dashboard</a></div>
     </div>
     <div class="lab" id="example" role="region" aria-label="Compare support desk releases" tabindex="-1">
       <div class="lab-top">
@@ -68,9 +93,9 @@
         </div>
         <div class="answers" id="answers" aria-live="polite" aria-atomic="true"></div>
       </div>
-      <div class="decision"><strong id="verdict" role="status"></strong><span>Synthetic requests, timings and costs</span></div>
+      <div class="decision"><strong id="verdict" role="status"></strong><button type="button" class="review-action" id="toggle-repair">Check the fix →</button></div>
     </div>
-    <div class="factline"><span>Generated from the <a href="{{repo}}/tree/main/rolloutbench/assets/starter">open-source test cases</a>.</span><a class="inline" href="./docs/examples/">Reproduce these results</a></div>
+    <div class="factline"><span>Synthetic cases, timings and costs from the <a href="{{repo}}/tree/main/rolloutbench/assets/starter">support example</a>.</span><a class="inline" href="./docs/examples/">Reproduce these results</a></div>
     <noscript>Open <a href="./docs/examples/">the example walkthrough</a> for the recorded results and instructions.</noscript>
   </div>
   <script type="application/json" id="records">{{releases}}</script>
@@ -143,35 +168,47 @@
   <div class="frame split">
     <div class="quick-title">
       <div class="kicker">Quickstart</div>
-      <h2 id="quick-heading">Your first<br><i>comparison.</i></h2>
-      <p>Use Python 3.11 or newer in a virtual environment. Every starter includes an offline check. No account or API key needed to try it.</p>
-      <a class="inline" href="./docs/">Full installation guide</a>
+      <h2 id="quick-heading">Start with<br><i>your stack.</i></h2>
+      <p>Pick a template. Preview its files, then run the commands to create an editable project and open the offline report.</p>
+      <label class="starter-choice">Project template
+        <select id="starter">
+          <option value="replay">Offline replay</option>
+          <option value="python" selected>Python function</option>
+          <option value="command">Node.js / CLI</option>
+          <option value="http">HTTP service</option>
+          <option value="n8n">n8n workflow</option>
+          <option value="openai-agents">OpenAI Agents SDK</option>
+          <option value="langgraph">LangGraph</option>
+          <option value="ollama">Local Ollama</option>
+          <option value="openai">OpenAI-compatible API</option>
+          <option value="judge">AI judge · local</option>
+          <option value="judge-api">AI judge · your API</option>
+        </select>
+      </label>
+      <p id="template-note" aria-live="polite">Edit the sample Python function to call your own application.</p>
+      <div class="template-actions">
+        <a id="get-starter" class="collect-template" href="./starters/python.zip" download>Download starter <span aria-hidden="true">↓</span></a>
+        <a class="inline" href="./docs/onboarding/">Setup guide</a>
+      </div>
     </div>
-    <div class="steps">
-      <div><span class="number">01</span><h3>Install RolloutBench</h3><p>Install v{{version}} below or <a href="{{portable}}" download>download the single Python file</a>.</p>
-        <div class="snippet"><pre><code>{{install}}</code></pre></div></div>
-      <div><span class="number">02</span><h3>Pick a starting point</h3>
-        <label class="starter-choice">Template
-          <select id="starter">
-            <option value="guided">Interactive guide</option>
-            <option value="replay">Offline replay</option>
-            <option value="python">Python</option>
-            <option value="command">Node.js / CLI</option>
-            <option value="http">HTTP service</option>
-            <option value="n8n">n8n workflow</option>
-            <option value="openai-agents">OpenAI Agents SDK</option>
-            <option value="langgraph">LangGraph</option>
-            <option value="ollama">Local Ollama</option>
-            <option value="openai">OpenAI-compatible API</option>
-            <option value="judge">AI judge · local</option>
-            <option value="judge-api">AI judge · your API</option>
-          </select>
-        </label>
-        <p id="template-note">Choose a folder and a connector in your terminal. The guide writes editable files and shows the next commands.</p>
-        <div class="snippet"><pre><code id="start-command">rolloutbench create</code></pre></div></div>
-      <div><span class="number">03</span><h3>Run the offline example</h3><p id="sample-note">From the new folder, try the sample printed by the guide. Here’s the default replay.</p>
-        <div class="snippet"><pre><code id="sample-command">rolloutbench run bench.toml --include-values --open</code></pre></div></div>
-      <a class="inline" href="./docs/onboarding/">Connect your own agent</a>
+    <div class="workbench">
+      <div class="bench-controls" role="group" aria-label="Starter preview">
+        <button type="button" data-view="steps" aria-pressed="true">Commands</button>
+        <button type="button" data-view="files" aria-pressed="false">Project files <span id="file-count"></span></button>
+      </div>
+      <div id="steps" class="steps">
+        <div><span class="number">01</span><h3>Install once</h3><p>Use a virtual environment with Python 3.11 or newer.</p>
+          <div class="snippet"><pre><code>{{install}}</code></pre></div></div>
+        <div><span class="number">02</span><h3>Create and try it offline</h3>
+          <p>This creates an <code>evaluation</code> folder. The sample uses recorded replies and needs no API key.</p>
+          <div class="snippet"><pre><code id="start-command">rolloutbench create evaluation -t python --open</code></pre></div></div>
+        <div><span class="number">03</span><h3>Check your setup</h3><p>Verify dependencies and settings before running your own agent.</p>
+          <div class="snippet"><pre><code id="sample-command">rolloutbench doctor evaluation</code></pre></div></div>
+      </div>
+      <div id="files" hidden>
+        <label class="file-choice">evaluation / <select id="project-file" aria-label="Preview a generated file"></select></label>
+        <div class="snippet"><pre tabindex="0"><code id="file-contents"></code></pre></div>
+      </div>
     </div>
   </div>
 </section>
@@ -188,5 +225,4 @@
     <details><summary>Is it free to use?</summary><p>RolloutBench is <a href="{{repo}}/blob/main/LICENSE">MIT licensed</a>. The CLI, offline dashboard and local examples are free. Providers can charge for requests you send to their services.</p></details>
   </div>
 </div></section>
-<script src="./{{relief}}" defer></script>
-<script src="./{{terrain}}" defer></script>
+<script src="./{{signal}}" defer></script>

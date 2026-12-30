@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import difflib
 import runpy
 import sys
 from importlib.resources import files
@@ -13,6 +14,7 @@ from . import __version__, demo, release_cli
 from .model import Agent, Case, SuiteError
 from .report import Report, passed, reasons
 from .runner import compare
+from .terminal import Parser, start
 
 
 def _extensions() -> tuple[Any, ...]:
@@ -22,12 +24,31 @@ def _extensions() -> tuple[Any, ...]:
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
+    parser = Parser(
         prog="rolloutbench",
         description="Compare AI releases and test agent recovery before shipping.",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
-    commands = parser.add_subparsers(dest="command", required=True)
+    commands = parser.add_subparsers(
+        dest="command", required=True, parser_class=argparse.ArgumentParser, metavar="COMMAND"
+    )
+    quick = commands.add_parser(
+        "start",
+        help="Run the offline release walkthrough",
+        description="Compare a broken update and its repair on 12 synthetic cases. No account or project required.",
+    )
+    quick.add_argument(
+        "--out",
+        type=Path,
+        default=Path(".runs/start"),
+        help="Save each walkthrough in a fresh subdirectory",
+    )
+    quick.add_argument(
+        "--open",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Open the local dashboard (default in interactive terminals)",
+    )
     release_cli.register(commands)
     for module in _extensions():
         module.register(commands)
@@ -98,10 +119,30 @@ def _show(report: Report, path: Path) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    if not (sys.argv[1:] if argv is None else argv) and sys.stdin.isatty():
-        argv = ["create"]
-    args = _parser().parse_args(argv)
+    args_in = list(sys.argv[1:] if argv is None else argv)
+    parser = _parser()
+    if not args_in:
+        if not sys.stdin.isatty():
+            parser.print_help()
+            return 0
+        args_in = ["create"]
+    if not args_in[0].startswith("-"):
+        names = release_cli.COMMANDS.union(
+            {"demo", "init", "check", "start"}, *(m.COMMANDS for m in _extensions())
+        )
+        if args_in[0] not in names:
+            matches = difflib.get_close_matches(args_in[0], names, n=1, cutoff=0.65)
+            hint = (
+                f"Did you mean 'rolloutbench {matches[0]}'?"
+                if matches
+                else "See 'rolloutbench --help'."
+            )
+            print("Unknown command. " + hint, file=sys.stderr)
+            return 2
+    args = parser.parse_args(args_in)
     try:
+        if args.command == "start":
+            return start(args)
         for module in _extensions():
             if args.command in module.COMMANDS:
                 return int(module.main(args))
@@ -159,6 +200,9 @@ def main(argv: list[str] | None = None) -> int:
     except SystemExit:
         print("rolloutbench: suite exited before completing", file=sys.stderr)
         return 2
+    except KeyboardInterrupt:
+        print("RolloutBench stopped.", file=sys.stderr)
+        return 130
     except (SuiteError, OSError, TypeError, ValueError, OverflowError) as exc:
         print(f"rolloutbench: {exc}", file=sys.stderr)
         return 2

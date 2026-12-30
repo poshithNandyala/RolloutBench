@@ -67,6 +67,7 @@ function setUpDemo() {
     releases: runs,
     receipts,
     judged,
+    starters,
   } = JSON.parse($("records").textContent);
   const tabs = [...document.querySelectorAll("[data-run]")];
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -127,8 +128,6 @@ function setUpDemo() {
   );
   displayGrade(1, false);
   const starterNotes = {
-    guided:
-      "Choose a folder and a connector in your terminal. The guide writes editable files and shows the next commands.",
     replay:
       "Compare recorded replies, then run regression.toml to see a release get blocked.",
     python: "Edit the sample Python function to call your own application.",
@@ -151,7 +150,6 @@ function setUpDemo() {
   };
   function chooseStarter() {
     const selected = $("starter").value;
-    const guided = selected === "guided";
     const template =
       selected === "judge-api" ? "judge --judge-provider openai" : selected;
     $("template-note").textContent = starterNotes[selected];
@@ -167,21 +165,80 @@ function setUpDemo() {
     }
     command(
       "start-command",
-      "rolloutbench create" + (guided ? "" : " evaluation -t " + template),
+      "rolloutbench create evaluation -t " + template + " --open",
     );
-    $("sample-note").textContent = guided
-      ? "From the new folder, try the sample printed by the guide. Here’s the default replay."
-      : "Compare synthetic replies offline. Then run the doctor command from the guide to check your configuration.";
-    command(
-      "sample-command",
-      (guided ? "" : "cd evaluation\n") +
-        "rolloutbench run " +
-        (guided || selected === "replay" ? "bench" : "smoke") +
-        ".toml --include-values --open",
+    const files = starters[selected];
+    $("get-starter").href = "./starters/" + selected + ".zip";
+    $("get-starter").setAttribute(
+      "aria-label",
+      "Download starter for " + $("starter").selectedOptions[0].textContent,
     );
+    const names = Object.keys(files);
+    const preferred =
+      {
+        python: "router.py",
+        n8n: "workflow.json",
+        "openai-agents": "agent.py",
+        command: "router.mjs",
+        http: "server.py",
+        langgraph: "agent.py",
+        judge: "cases.jsonl",
+      }[selected] || "bench.toml";
+    $("file-count").textContent = String(names.length);
+    $("project-file").replaceChildren(
+      ...names
+        .sort()
+        .map((name) => new Option(name, name, false, name === preferred)),
+    );
+    showFile();
   }
+  function showFile() {
+    const content = $("file-contents");
+    content.textContent = starters[$("starter").value][$("project-file").value];
+    content.parentNode.scrollTop = 0;
+  }
+  const views = [...document.querySelectorAll("[data-view]")];
+  function setView(view) {
+    for (const control of views) {
+      const active = control.dataset.view === view;
+      $(control.dataset.view).hidden = !active;
+      control.setAttribute("aria-pressed", String(active));
+    }
+  }
+  for (const control of views)
+    control.addEventListener("click", () => setView(control.dataset.view));
+  $("project-file").addEventListener("change", showFile);
   $("starter").addEventListener("change", chooseStarter);
+  for (const link of document.querySelectorAll("[data-stack]")) {
+    link.addEventListener("click", () => {
+      $("starter").value = link.dataset.stack;
+      chooseStarter();
+      setView("steps");
+    });
+  }
   chooseStarter();
+  const installer = $("install");
+  $("open-install").addEventListener("click", () => installer.showModal());
+  $("quit-install").addEventListener("click", () => installer.close());
+  installer.addEventListener("click", (e) => {
+    if (e.target !== installer) return;
+    const b = installer.getBoundingClientRect();
+    if (
+      e.clientX < b.left ||
+      e.clientX > b.right ||
+      e.clientY < b.top ||
+      e.clientY > b.bottom
+    )
+      installer.close();
+  });
+  const choices = [...installer.querySelectorAll("[data-setup]")];
+  for (const choice of choices)
+    choice.addEventListener("click", () => {
+      for (const c of choices) {
+        c.setAttribute("aria-pressed", String(c === choice));
+        $(c.dataset.setup).hidden = c !== choice;
+      }
+    });
   const cases = [
     [
       "return-day-31",
@@ -220,8 +277,6 @@ function setUpDemo() {
   };
   let current = 0,
     selected = 0;
-  for (const row of runs[0].rows)
-    $("ticks").append(node("span", row.candidate.passed ? "" : "failed"));
   const buttons = cases.map(([id, label], i) => {
     const b = node("button", "case-option");
     b.type = "button";
@@ -294,6 +349,25 @@ function setUpDemo() {
   }
   function showRelease(changed = true) {
     const summary = runs[current].summary;
+    const stage = document.querySelector(".instrument");
+    stage.classList.toggle("clean", summary.ok);
+    $("pass-count").textContent = summary.candidate.passed + " passed";
+    $("fail-count").textContent =
+      summary.total - summary.candidate.passed + " failed";
+    $("instrument-status").textContent = summary.ok
+      ? "All 12 passed"
+      : summary.regressions + " regressions";
+    for (const v of stage.querySelectorAll("[data-version]"))
+      v.setAttribute("aria-pressed", String(+v.dataset.version === current));
+    $("paths").dispatchEvent(
+      new CustomEvent("release", {
+        detail: {
+          ok: summary.ok,
+          total: summary.total,
+          passed: summary.candidate.passed,
+        },
+      }),
+    );
     tabs.forEach((btn, i) =>
       btn.setAttribute("aria-pressed", String(current === i)),
     );
@@ -355,20 +429,36 @@ function setUpDemo() {
       $("metrics").append(box);
       if (changed) animate(after);
     }
+    $("toggle-repair").textContent = current
+      ? "← Review the update"
+      : "Check the fix →";
     $("verdict").textContent = summary.ok
       ? "Passed · All 12 cases passed"
       : "Blocked · 3 regressions, 1 fix";
     showCase(changed);
   }
+  $("toggle-repair").addEventListener("click", () => {
+    current = current ? 0 : 1;
+    showRelease();
+    $("example").scrollIntoView({
+      block: "start",
+      behavior: motion.matches ? "instant" : "smooth",
+    });
+  });
   tabs.forEach((b, i) =>
     b.addEventListener("click", () => {
       current = i;
       showRelease();
     }),
   );
-  for (const pin of document.querySelectorAll(".pin")) {
+  for (const control of document.querySelectorAll("[data-version]")) {
+    control.addEventListener("click", () => {
+      current = Number(control.dataset.version);
+      showRelease();
+    });
+  }
+  for (const pin of document.querySelectorAll("[data-case]")) {
     pin.addEventListener("click", () => {
-      current = 0;
       selected = cases.findIndex(([id]) => id === pin.dataset.case);
       showRelease();
     });
@@ -747,6 +837,7 @@ function setupFinder() {
       !e.metaKey &&
       !e.ctrlKey &&
       !e.target.closest("input,textarea,select,[contenteditable]");
+    if (document.getElementById("install")?.open) return;
     if (slash || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k")) {
       e.preventDefault();
       search();

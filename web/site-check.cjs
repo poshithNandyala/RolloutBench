@@ -79,9 +79,37 @@ async function check() {
     assert.equal(await motion.getAttribute("aria-label"), "Pause animation");
     await motion.click();
     assert.ok(await find(".hero.paused").count());
-    assert.ok(
-      await find("#topography").evaluate((img) => img.naturalWidth > 0),
+    const canvasData = () =>
+      find("#paths").evaluate((c) => c.toDataURL().slice(-1800));
+    const first = await canvasData();
+    await find('[data-version="1"]').click();
+    assert.equal(await find("#pass-count").innerText(), "12 passed");
+    assert.equal(await find("#instrument-status").innerText(), "All 12 passed");
+    assert.match(await find("#verdict").innerText(), /Passed/);
+    assert.notEqual(await canvasData(), first);
+    await find("#toggle-repair").click();
+    assert.match(await find("#verdict").innerText(), /Blocked/);
+    assert.equal(await find("#fail-count").innerText(), "3 failed");
+    await find("#open-install").click();
+    await find("#portable .copy").click();
+    assert.equal(
+      await page.evaluate(() => window.copied),
+      "python rolloutbench.pyz start",
     );
+    await find('[data-setup="pip"]').click();
+    await find("#pip .copy").click();
+    assert.match(
+      await page.evaluate(() => window.copied),
+      /\.zip\nrolloutbench start$/,
+    );
+    await find('[data-setup="installed"]').click();
+    await find("#installed .copy").click();
+    assert.equal(
+      await page.evaluate(() => window.copied),
+      "rolloutbench start",
+    );
+    await page.keyboard.press("Escape");
+    assert.ok(await find("#install").isHidden());
     await find(".actions a[href='#demo']").click();
     assert.equal(page.url(), origin + "#demo");
     const cases = ["return-day-31", "pending-charge", "guest-email"];
@@ -89,6 +117,7 @@ async function check() {
       const pin = find('[data-case="' + id + '"]');
       if (index === 1) await fits(390);
       if (index === 2) await fits(1024);
+      await find('[data-version="0"]').click();
       await pin.click();
       assert.equal(page.url(), origin + "#example");
       assert.equal(
@@ -183,18 +212,45 @@ async function check() {
     assert.equal(await find("#judgements .rejected").count(), 1);
     await find('[data-grade="1"]').click();
     assert.equal(await find("#judgements .accepted").count(), 2);
-    for (const choice of ["n8n", "openai-agents", "judge-api", "replay"]) {
+    const starters = await find("#records").evaluate(
+      (el) => JSON.parse(el.textContent).starters,
+    );
+    const fileLinks = [];
+    await find('[data-stack="langgraph"]').click();
+    assert.equal(await find("#starter").inputValue(), "langgraph");
+    for (const choice of Object.keys(starters)) {
       await find("#starter").selectOption(choice);
       await find("#quickstart .copy").nth(1).click();
       assert.equal(
         await page.evaluate(() => window.copied),
         "rolloutbench create evaluation -t " +
-          (choice === "judge-api" ? "judge --judge-provider openai" : choice),
+          (choice === "judge-api" ? "judge --judge-provider openai" : choice) +
+          " --open",
       );
-      assert.match(
+      assert.equal(
         await find("#sample-command").innerText(),
-        choice === "replay" ? /bench\.toml/ : /smoke\.toml/,
+        "rolloutbench doctor evaluation",
       );
+      await find('[data-view="files"]').click();
+      const file = await find("#project-file").inputValue();
+      assert.equal(
+        await find("#file-contents").textContent(),
+        starters[choice][file],
+      );
+      await find("#project-file").selectOption("bench.toml");
+      assert.equal(
+        await find("#file-contents").textContent(),
+        starters[choice]["bench.toml"],
+      );
+      const url = await find("#get-starter").evaluate((el) => el.href);
+      const relative = "starters/" + choice + ".zip";
+      assert.equal(url, origin + relative);
+      const data = live
+        ? await (await page.request.get(url)).body()
+        : fs.readFileSync(path.join(dist, relative));
+      assert.equal(data.slice(0, 2).toString(), "PK");
+      fileLinks.push(url);
+      await find('[data-view="steps"]').click();
     }
     await find(".steps .copy").first().click();
     const cmd = await page.evaluate(() => window.copied);
@@ -243,6 +299,7 @@ async function check() {
     await page.keyboard.press("Escape");
     assert.ok(await find("#finder").isHidden());
     const ids = new Map();
+    for (const url of fileLinks) ids.set(url, []);
     for (const url of [
       "",
       "docs/",
@@ -343,7 +400,7 @@ async function check() {
     );
     assert.deepEqual(errors, []);
     console.log(
-      `Passed ${live ? "live" : "local"} site checks: 6 demo states, shared cases, both retries, search, dashboard history, 3 workflow examples, 5 viewport widths, ${links.size} internal links, 3 reports and share image.`,
+      `Passed ${live ? "live" : "local"} site checks: release visualization, installer, ${fileLinks.length} starter variants, 6 demo states, shared cases, both retries, search, dashboard history, 3 workflow examples, 5 viewport widths, ${links.size} internal links, 3 reports and share image.`,
     );
   } finally {
     await browser.close();

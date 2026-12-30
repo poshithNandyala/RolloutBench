@@ -10,6 +10,7 @@ import shutil
 import sys
 import tempfile
 from pathlib import Path
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 import markdown
 
@@ -19,6 +20,7 @@ sys.path.insert(0, str(ROOT))
 
 from examples import sqlite_outbox  # noqa: E402
 from rolloutbench import __version__, compare, demo, evaluate, journal  # noqa: E402
+from rolloutbench._starters import STARTERS, project_files  # noqa: E402
 
 REPO = "https://github.com/poshithNandyala/RolloutBench"
 ORIGIN = "https://poshithnandyala.github.io/RolloutBench/"
@@ -73,6 +75,7 @@ def page(out, path, title, description, content):
         canonical=ORIGIN + path,
         origin=ORIGIN,
         css=asset("styles.css"),
+        home_css=asset("stage.css"),
         docs_css=asset("docs.css"),
         script=asset("site.js"),
         repo=REPO,
@@ -167,7 +170,9 @@ def docs(out):
         root = "../" if slug else "./"
         text = source.read_text(encoding="utf8")
         text = text.replace("{{install}}", INSTALL).replace("{{wheel}}", WHEEL)
-        text = text.replace("{{portable}}", DOWNLOADS + "rolloutbench.pyz")
+        text = text.replace(
+            "{{portable}}", DOWNLOADS.replace(ORIGIN, root + "../") + "rolloutbench.pyz"
+        )
         md = markdown.Markdown(
             extensions=["tables", "fenced_code", "codehilite", "toc"],
             extension_configs={"codehilite": {"guess_lang": False}, "toc": {"toc_depth": "2-3"}},
@@ -226,16 +231,37 @@ def docs(out):
 
 
 def build(out):
-    shutil.copytree(SITE / "static", out, dirs_exist_ok=True)
+    shutil.copytree(
+        SITE / "static",
+        out,
+        dirs_exist_ok=True,
+        ignore=shutil.ignore_patterns(
+            "relief.js", "terrain.js", "summit.webp", "summit-small.webp", "cross.svg"
+        ),
+    )
     shutil.copyfile(ROOT / "docs/report.png", out / "report.png")
     runs = build_reports(out)
+    # Preview the actual generated project. No provider clients or user files are loaded.
+    starters = {slug: project_files(slug, item.model, item.url) for slug, item in STARTERS.items()}
+    hosted = STARTERS["openai"]
+    starters["judge-api"] = project_files("judge", hosted.model, hosted.url, "openai")
+    # The download contains exactly the files shown in the browser.
+    folder = out / "starters"
+    folder.mkdir(exist_ok=True)
+    for slug, items in starters.items():
+        with ZipFile(folder / f"{slug}.zip", "w") as archive:
+            for name, text in sorted(items.items()):
+                info = ZipInfo("evaluation/" + name)
+                info.create_system = 3
+                info.external_attr = 0o100644 << 16
+                archive.writestr(info, text.encode("utf-8"), compress_type=ZIP_DEFLATED)
+    runs["starters"] = starters
     payload = json.dumps(runs, separators=(",", ":"), allow_nan=False)
     home = template(
         "home.html",
-        portable=DOWNLOADS + "rolloutbench.pyz",
+        portable=DOWNLOADS.replace(ORIGIN, "./") + "rolloutbench.pyz",
         repo=REPO,
-        terrain=asset("terrain.js"),
-        relief=asset("relief.js"),
+        signal=asset("signal.js"),
         install=INSTALL.replace("RolloutBench/", "RolloutBench/<wbr>"),
         version=__version__,
         releases=payload.replace("<", r"\u003c").replace(">", r"\u003e").replace("&", r"\u0026"),

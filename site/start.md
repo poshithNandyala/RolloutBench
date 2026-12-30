@@ -26,15 +26,15 @@ Install the tagged source archive in your active environment. Pip downloads the 
 
 ```sh
 {{install}}
-rolloutbench --version
+rolloutbench start
 ```
 
-The starter runs offline. It needs no API key, model download or extra service.
+The dashboard shows the blocked update first. Open **Run history** and choose **Desk v2.1** to inspect the fix. The 12-case walkthrough runs offline, needs no key and stores its own report. Add `--no-open` in a headless environment.
 
 ### Pick a starter
 
 ```sh
-rolloutbench create
+rolloutbench create --open
 ```
 
 Choose a new directory and one of [ten templates](onboarding.md). Every template includes an offline check. Run `rolloutbench doctor .` from the new directory to check your configuration before contacting a provider. To follow the website demo below, use a separate directory.
@@ -44,7 +44,7 @@ Choose a new directory and one of [ten templates](onboarding.md). Every template
 [Download the portable Python app]({{portable}}). Use Python 3.11 or newer. Replace `rolloutbench` in any example with `python rolloutbench.pyz` from the download directory. Optional frameworks still need to be installed in the same Python environment.
 
 ```sh
-python rolloutbench.pyz create
+python rolloutbench.pyz start
 ```
 
 ### Install the wheel

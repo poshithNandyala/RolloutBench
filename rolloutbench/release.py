@@ -462,7 +462,7 @@ def _run_pair(
     return row
 
 
-def execute(plan: Plan) -> ReleaseReport:
+def execute(plan: Plan, *, on_pair: Callable[[], None] | None = None) -> ReleaseReport:
     pairs = product(plan.cases, range(1, plan.repeat + 1))
     saved = {}
     if plan.saved is not None:
@@ -476,7 +476,10 @@ def execute(plan: Plan) -> ReleaseReport:
 
     def pair(indexed: tuple[int, tuple[State, int]]) -> State:
         index, (case, trial) = indexed
-        return _run_pair(plan, index, case, trial, saved)
+        observed = _run_pair(plan, index, case, trial, saved)
+        if on_pair is not None:
+            on_pair()
+        return observed
 
     if plan.jobs == 1:
         rows = list(map(pair, enumerate(pairs)))

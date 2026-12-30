@@ -13,6 +13,27 @@ Enter to accept the defaults. The guide writes editable files locally. It
 never installs extra packages, requests credentials, contacts providers or
 starts a service. Existing files stay untouched.
 
+## See a release decision first
+
+```sh
+rolloutbench start
+```
+
+This one command runs two versions of the bundled support example against the same baseline. One update fails three previously passing cases. The repair passes all twelve. **Run history** in the report lets you switch between them. The command uses recorded outputs, reads no project from your working directory, and saves a standalone report under `.runs/start`. It exits successfully when it reproduces the expected block and repair. Use `run` to enforce a real release decision in CI.
+
+An interactive terminal opens the dashboard. Use `--no-open` to just write the file, `--open` to explicitly open it, or `--out FOLDER` to change the output directory. The portable app accepts the same arguments after `python rolloutbench.pyz`.
+
+## Create and inspect a project
+
+```sh
+rolloutbench create workflow -t n8n --open
+rolloutbench doctor workflow
+```
+
+Use `--open` with any starter to run its recorded sample immediately. The local HTML report includes the synthetic inputs and outputs. It stays in the new project's `.runs/samples` folder. The command makes no calls to your actual workflow. It also leaves your normal release history separate. Running `rolloutbench run workflow` later uses `workflow/bench.toml` and can contact a real service. Verify the configuration before doing that.
+
+You can also [preview and download the generated files](https://poshithnandyala.github.io/RolloutBench/#quickstart). Each ZIP unpacks to an `evaluation` folder. Extract into a fresh directory. With RolloutBench installed, choose the offline example below for your template.
+
 ## Try both outcomes offline
 
 These commands skip the menu. Use them from a directory where `evaluation`

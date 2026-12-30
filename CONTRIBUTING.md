@@ -88,10 +88,8 @@ private data because public reports include inputs, responses and tool arguments
 Search indexes the guides and their level-two and level-three headings at build
 time. Press `/` on the site to check a guide or an anchor after a rename.
 
-The WebGL animation and the fallback artwork share the height field in
-`site/static/relief.js`. Run `node web/terrain.cjs` with Chrome installed to
-recreate the two WebP files if the geometry changes. Check marker placement
-on both layouts with reduced motion enabled and disabled.
+The homepage draws one path per support case using Canvas in `site/static/signal.js`. Check the release switch, motion control and reduced-motion preference. All starter files and ZIPs come from the same `project_files` function used by the CLI. Keep all examples synthetic and free of keys.
+
 Geist, Geist Mono and Newsreader are distributed under the SIL Open Font
 License. Copies of the licenses are in `site/static/fonts/`.
 
@@ -99,7 +97,7 @@ The offline site build skips binary downloads. To test a mirror locally run
 `python site/mirror.py --from-dir PATH_TO_RELEASE_FILES` after building.
 Pages downloads the public assets from GitHub Releases and verifies them
 against the SHA-256 digests in `site/downloads.json`. Add a version to that
-file only after checking the published wheel and portable app.
+file only after checking the published wheel and portable app. For local verification with multiple versions, place each pair of assets in a subdirectory named for the corresponding tag.
 
 The Pages workflow rebuilds and checks the site for relevant changes on
 `main`. Run `node web/site-check.cjs --live` to check the deployed version.

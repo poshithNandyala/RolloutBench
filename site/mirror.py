@@ -26,6 +26,8 @@ def mirror(source: Path | None) -> None:
         destination = SITE / "dist/downloads" / tag
         with TemporaryDirectory() as temp:
             assets = source or Path(temp)
+            if source and (source / tag).is_dir():
+                assets = source / tag
             if source is None:
                 subprocess.run(
                     [

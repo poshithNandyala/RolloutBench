@@ -41,6 +41,22 @@ To isolate a model change, keep the prompt identical and change only `model`. To
 
 ## Execute the comparison
 
+Inside a project, `rolloutbench run` reads `bench.toml`. From the parent folder, `rolloutbench run evaluation` and `rolloutbench run evaluation/bench.toml` mean the same thing. `rolloutbench lock evaluation` writes `evaluation/bench.lock.json`. To explore a regression without loading your project, run `rolloutbench start`.
+
+### Machine-readable output
+
+```sh
+rolloutbench run evaluation --dry-run --json
+rolloutbench run evaluation --no-html --json > comparison.json
+rolloutbench diff OLD_ID NEW_ID --json > changes.json
+```
+
+A dry run emits the validated plan, including the number of case pairs and planned judge requests. A completed run or diff prints a single JSON record matching its saved `results.json`. It still writes the normal evidence files. Use `--no-html` to skip rendering. Inputs, outputs and judge explanations stay out of the JSON unless you explicitly request `--include-values`. Check names, tags and model identifiers remain visible.
+
+Check the exit code as well as the JSON. A policy block returns 1 with a complete report. A configuration failure returns 2 with diagnostics on stderr. `--json` and `--open` are mutually exclusive. Interactive runs show progress as pairs finish.
+
+### Command examples
+
 All file references in TOML are relative to the project file. Output paths are relative to your working directory. Run these commands in a shell where the installed CLI is available.
 
 ```sh
@@ -152,7 +168,7 @@ In a job with your repository checked out and Python 3.11+ installed, point the 
 
 ```yaml
 - name: Install RolloutBench
-  run: python -m pip install https://github.com/poshithNandyala/RolloutBench/releases/download/v0.4.0/rolloutbench-0.4.0-py3-none-any.whl
+  run: python -m pip install https://github.com/poshithNandyala/RolloutBench/releases/download/v0.5.0/rolloutbench-0.5.0-py3-none-any.whl
 - name: Compare releases
   run: rolloutbench run evaluation/bench.toml --out evidence
 - name: Summarize results on Linux
