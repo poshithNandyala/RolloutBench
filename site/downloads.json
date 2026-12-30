@@ -2,5 +2,9 @@
   "v0.4.0": {
     "rolloutbench.pyz": "150bc455cd7589ce241f4b25cfa99d1eb84778f374fcf00fb28a9016aff66886",
     "rolloutbench-0.4.0-py3-none-any.whl": "f37a68eb5073999fcd9bb10270c92af6299104a0d62994a9a2c9558989d6751d"
+  },
+  "v0.5.0": {
+    "rolloutbench.pyz": "ffabfdf6e24a3092919a313129c6e535474f4272ea3694b10d6f274212119702",
+    "rolloutbench-0.5.0-py3-none-any.whl": "c34d19dd2f0c052b4ae61acb6fbf7f945a0e3397c2bb421ba4b2fecd0400ea77"
   }
 }
